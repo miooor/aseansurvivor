@@ -19,6 +19,8 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit){
   }
   function release(f:Effect,slot:number){
     const skill=hero+'-'+slot,a=f.a??0;
+    // These skills already launch one illustrated body per live carrier.
+    if(skill==='lia-4'||skill==='nadi-4'||skill==='keo-2')return;
     let age=f.max-f.life;
     if(skill==='nok-4'){
       // Skyfall lands after the leap. Its warning belongs to the floor.
@@ -40,12 +42,13 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit){
       stamp(slot,col,along(f,a,end/2),end,width,a,3,fade,true);
     };
     const fan=(radius:number,half:number)=>{
-      const count=half>=Math.PI?8:3;
-      for(let i=0;i<count;i++){
-        const b=a-half+2*half*(i+.5)/count;
-        const d=radius*(.22+.51*v),size=Math.min(radius*.8,76);
-        stamp(slot,col,along(f,b,d),size,size,b,10,fade);
-      }
+      const reach=radius*(.45+.55*v),height=Math.min(reach*1.4,2*radius*Math.sin(Math.min(half,Math.PI/2)));
+      // The illustration already contains the sweep. Start it at the hand
+      // or foot, with a second facing only for Sari's all-around stance.
+      const ground=slot!==0;
+      const lift=ground?0:Math.max(32,height/2);
+      stamp(slot,col,along(f,a,12+reach/2),reach,height,a,lift,fade,ground);
+      if(half>=Math.PI)stamp(slot,col,along(f,a+Math.PI,12+reach/2),reach,height,a+Math.PI,lift,fade,ground);
     };
     switch(skill){
       case 'mira-0':return fan(100,35*Math.PI/180);
@@ -128,7 +131,10 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit){
   }
   const lacquer=g.roster.nadi as {discs:(Point&{radius:number;at:number})[];layers:Point[]}|undefined;
   for(const disc of lacquer?.discs??[]){
-    stamp(4,inFlight,disc,disc.radius*2,disc.radius*2,0,reduced?12:60*clamp(disc.at-g.t),.75);
+    // Each warning circle already shows the full damage radius. Hang the
+    // smaller seal above its centre until the contact spreads on the floor.
+    const size=disc.radius;
+    stamp(4,inFlight,disc,size,size,0,size/2+(reduced?0:50*clamp(disc.at-g.t)),.8);
   }
   for(const layer of lacquer?.layers??[])stamp(2,2,layer,85,85,0,0,.72,true);
   const weaver=g.roster.vanna as {q:Axis|null;e:Axis|null;patches:(Point&{at:number})[]}|undefined;
@@ -160,7 +166,7 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit){
   }
   for(const z of g.zones){
     if(z.kind==='fire'||z.kind==='barrier'){
-      const diameter=2*z.r;
+      const diameter=z.kind==='barrier'?Math.min(170,2*z.r):2*z.r;
       stamp(z.kind==='fire'?(z.slot??2):(z.slot??4),inFlight,z,diameter,diameter,0,0,Math.min(.7,z.life/.4),true);
     }
   }

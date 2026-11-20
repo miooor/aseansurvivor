@@ -279,6 +279,9 @@ export class SurvivalScene {
       }
     }
     for(const z of g.zones){
+      if(z.kind==='barrier'&&this.assets.hasEffects(g.hero.id)){
+        this.floor.lineStyle(2,GOLD,.62*Math.min(1,z.life/.4)).strokeCircle(z.x,z.y,z.r);
+      }
       if(z.kind==='fire'||z.kind==='barrier')continue;
       if(z.kind==='thorn'){
         const warning=z.max-z.life<.6;

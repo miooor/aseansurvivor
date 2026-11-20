@@ -10,11 +10,15 @@ function draw(g,reduced=false){
   return sprites;
 }
 
-test('all sixty cast rows open on the caster’s selected sheet',()=>{
+test('release paint opens on the caster’s selected row or hands off to the live split carriers',()=>{
   for(const id of Object.keys(heroArt))for(let slot=0;slot<5;slot++){
     const g=battle(id);
     g.fx.push({kind:'spell',hero:id,slot,x:10,y:20,a:0,max:.4,life:.4});
     const [sprite]=draw(g);
+    if(['lia-4','nadi-4','keo-2'].includes(id+'-'+slot)){
+      assert.equal(sprite,undefined);
+      continue;
+    }
     assert.equal(sprite.hero,id);
     assert.equal(sprite.frame,slot*4,id+' '+slot);
   }
@@ -59,7 +63,7 @@ test('delayed seals descend on their individual footprints and dissipate at cont
   const g=battle('nadi');
   g.roster.nadi={discs:[{x:20,y:70,at:2,radius:105},{x:100,y:-40,at:2,radius:105}]};
   const seals=draw(g);
-  assert.deepEqual(seals.map(s=>[s.x,s.y,s.width]),[[20,70,210],[100,-40,210]]);
+  assert.deepEqual(seals.map(s=>[s.x,s.y,s.width]),[[20,70,105],[100,-40,105]]);
   g.t=1.9;
   assert.ok(draw(g)[0].lift<seals[0].lift);
   g.roster.nadi.discs=[];
@@ -107,4 +111,43 @@ test('a contact shares the struck actor’s foot depth while the image sits at h
   g.fx=[{hero:'lia',slot:0,kind:'impact',x:14,y:77,footY:100,max:.24,life:.12,r:22}];
   const [hit]=draw(g);
   assert.deepEqual([hit.y,hit.lift],[100,23]);
+});
+
+test('split casts show their live carriers without an extra group at the caster',()=>{
+  for(const [hero,slot] of [['lia',4],['nadi',4],['keo',2]]){
+    const g=battle(hero);
+    g.fx=[{kind:'spell',hero,slot,x:10,y:20,max:.5,life:.48}];
+    const points=[{x:40,y:50},{x:62,y:40},{x:84,y:30}];
+    if(hero==='lia')g.roster.lia={shuttles:points.map(p=>({...p,ax:1,ay:0,age:.1,ultimate:true}))};
+    if(hero==='keo')g.projs=points.map(p=>({...p,vx:100,vy:0,r:6,hitOptions:{hero,slot}}));
+    if(hero==='nadi')g.roster.nadi={discs:points.map(p=>({...p,radius:80,at:2}))};
+    for(const reduced of [false,true]){
+      const sprites=draw(g,reduced);
+      assert.deepEqual(sprites.map(s=>({x:s.x,y:s.y})),points,hero);
+      assert.ok(sprites.every(s=>Math.floor(s.frame/4)===slot));
+    }
+  }
+});
+
+test('a directed punch or fan leaves the caster as one continuous gesture',()=>{
+  for(const [hero,slot] of [['ustaz',1],['nok',0],['sari',1],['mira',0],['keo',1]]){
+    const g=battle(hero);
+    g.fx=[{kind:'spell',hero,slot,x:g.p.x,y:g.p.y,a:0,max:.4,life:.22}];
+    const marks=draw(g);
+    assert.equal(marks.length,1,hero);
+    assert.ok(marks[0].x>g.p.x&&marks[0].x-marks[0].width/2<=g.p.x+20,hero+' connects to the pose');
+  }
+});
+
+test('wide hand fans and hovering seals keep their painted faces above the terrain',()=>{
+  const g=battle('keo');
+  g.fx=[{kind:'spell',hero:'keo',slot:1,x:10,y:20,a:0,max:.4,life:.15}];
+  const fan=draw(g)[0];
+  assert.ok(fan.ground||fan.lift>=fan.height/2);
+  const n=battle('nadi');
+  n.roster.nadi={discs:[{x:40,y:50,radius:80,at:n.t+.05}]};
+  for(const reduced of [false,true]){
+    const [seal]=draw(n,reduced);
+    assert.ok(seal.lift>=seal.height/2);
+  }
 });

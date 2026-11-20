@@ -17,8 +17,8 @@ Paint a four-frame strip for each skill. Start with a compact windup, unfold the
 | Mira | Boathook splash | Uncoiling rescue line | Circular harbour sweep | Knotted fender and spray | Single rightward breaker |
 | Dani | Flying green beacon spark | Breakwater timber | Standing green lantern | Arc of rope fenders | Shelter of jetty lanterns |
 | Vanna | Rosewood loom shuttle | Parallel warp | Stepped weft | Cut silk crossknot | Interlaced thread canopy |
-| Keo | Flying reed | Fanned bamboo sound waves | Three parallel sound tongues | Hollow breath spiral | Four reed-pipe echoes |
-| Nadi | Cinnabar resin flick | Curling lacquer peel | Wet amber pool | Ochre kiln breath | Triangular cluster of lacquer seals |
-| Lia | Wrapped shuttle parcel | Straight cord and pennant | Rolling yarn bobbin | Brass recall bell | Three diverging courier shuttles |
+| Keo | Flying reed | Fanned bamboo sound waves | One sound tongue per parallel bolt | Hollow breath spiral | Four reed-pipe echoes |
+| Nadi | Cinnabar resin flick | Curling lacquer peel | Wet amber pool | Ochre kiln breath | One lacquer seal per delayed landing |
+| Lia | Wrapped shuttle parcel | Straight cord and pennant | Rolling yarn bobbin | Brass recall bell | One parcel per diverging courier shuttle |
 
-Run `python3 tests/hero-effect-sprites.py` with Pillow to decode and check all packaged cells. The automated check compares normalized alpha silhouettes. The actor contact sheet records the visual review of materials, facing and slot order.
+Run `python3 tests/hero-effect-sprites.py` with Pillow to decode and check all packaged cells. The automated check compares normalized alpha silhouettes. The actor contact sheet predates the isolation of individual carriers for Keo E, Nadi R and Lia R. It records the visual review of materials, facing and slot order.
