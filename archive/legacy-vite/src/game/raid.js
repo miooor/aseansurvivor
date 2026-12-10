@@ -1,6 +1,8 @@
 import {inLiaSmoke} from './heroes/lia.js';
 import {applyEvolution} from './blessing-picker.js';
 import {inDirectedLine} from './geometry.js';
+import {clearSariKerisFlight} from './heroes/sari-keris-flight.js';
+import {resetSariKeris} from './heroes/sari-keris.js';
 
 export function installRaid(api){
 const {rand,visualRand=rand,lootRoll=()=>Math.random(),GHOSTS,TAU,banner,juice,puff,$,makeGhost,showBossBar,ring,hideBossBar,each,text,hurtPlayer,tryCast,updateSkillBar,addXP,dropCoin,EVOS,HOOKS}=api;
@@ -27,7 +29,7 @@ function spawnPortal(){
     }
   }
   R.spawned=true;R.portal={...(portal||api.safePoint(p.x,p.y,40)),life:60,max:60};
-  banner('A Spirit Rift has opened nearby.',5);
+  banner('A Spirit Rift opens beyond the market lights.',5);
   juice(6);api.audio.cue('portal');
 }
 function updatePortal(dt){
@@ -53,12 +55,14 @@ function enterRaid(){
   puff(p.x,p.y,PURPLE,24,200,4);
   p.nightStatus={};
   p.x=ARENA.x;p.y=ARENA.y+250;p.vx=p.vy=0;p.dash=null;p.invuln=Math.max(p.invuln,1.2);
+  clearSariKerisFlight(api.G);
+  resetSariKeris(api.G,api.clearLine);
   const hp=600+300*api.G.level;
   const e=makeGhost('raya',ARENA.x,ARENA.y-150);
   Object.assign(e,{boss:true,raid:true,name:'Hantu Raya',hp,maxHp:hp,ai:rayaAI,state:'intro',st:1.6,next:1.2,step:0,p2:false,cast:null});
   api.G.raidBoss=e;R.boss=e;showBossBar('Hantu Raya');
   $('goal').textContent='Raid: defeat Hantu Raya';
-  banner('Hantu Raya, the great shadow that wears its master\'s shape. Red circles mean MOVE.',5);
+  banner('Hantu Raya steps out of your shadow. Get out of the red circles!',5);
   ring(p.x,p.y,90,PURPLE,.5);juice(12,.12);api.audio.cue('raid');
 }
 function exitRaid(){
@@ -68,11 +72,13 @@ function exitRaid(){
   for(const g of left)if(!g.got){g.x=p.x+rand(-30,30);g.y=p.y+rand(-30,30);g.mag=true;api.G.gems.push(g)}   // nothing earned is left behind
   if(R.orb)grantOrb();
   api.G.raid=null;api.G.raidBoss=null;R.boss=null;R.tele=[];R.spawns=[];R.volleys=[];R.lane=null;R.eclipse=null;
+  clearSariKerisFlight(api.G);
+  resetSariKeris(api.G,api.clearLine);
   hideBossBar();if(api.G.boss&&!api.G.boss.dead)showBossBar(api.G.boss.name||'Pontianak');
   $('goal').textContent=rd.goal;
   each(p.x,p.y,180,(e,dx,dy)=>{if(e.boss||e.type==='body')return;const l=Math.hypot(dx,dy)||1;e.kvx+=dx/l*520;e.kvy+=dy/l*520;e.stun=Math.max(e.stun,.8)});
   ring(p.x,p.y,180,PURPLE,.5);puff(p.x,p.y,PURPLE,24,220,4);juice(10,.08);
-  banner('Back in the kampung. '+R.reward,4);
+  banner('Back in '+api.G.stage.name+'. '+R.reward,4);
 }
 
 /* ---------- Hantu Raya AI ---------- */
@@ -216,6 +222,7 @@ function grantXP(){
 }
 function win(e){
   const rd=api.G.raid;rd.won=true;rd.outro=2.6;api.G.kills++;
+  clearSariKerisFlight(api.G);
   for(const s of api.G.enemies)if(s!==e&&!s.dead){s.dead=true;puff(s.x,s.y,'#5a2a8a',8,120,4)}
   api.G.eprojs=[];R.tele=[];R.spawns=[];R.volleys=[];R.lane=null;R.eclipse=null;
   api.G.fx.push({kind:'pop',x:e.x,y:e.y,r:e.r*3,life:.25,max:.25});

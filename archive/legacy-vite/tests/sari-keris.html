@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sari’s keris companion checks</title>
+<button id="run">Run keris checks</button>
+<pre id="report" aria-live="polite"></pre>
+<iframe title="Game under test" src="../" width="960" height="600"></iframe>
+<script type="module">
+  import {checkSariKeris} from './sari-keris.js';
+
+  const run=document.querySelector('#run');
+  const report=document.querySelector('#report');
+  run.onclick=async()=>{
+    const game=document.querySelector('iframe').contentWindow;
+    if(!game.__asean){report.textContent='The game is loading. Run the checks when it is ready.';return}
+    run.disabled=true;
+    report.textContent='';
+    try{
+      const checks=await checkSariKeris(game);
+      report.textContent='PASS\n'+checks.join('\n');
+    }catch(error){
+      report.textContent='FAIL '+error.message;
+      console.error(error);
+    }finally{
+      run.disabled=false;
+    }
+  };
+</script>

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {SPECIALIZATIONS} from '../src/content/specializations.js';
 import {installVanna,isLoomBound,vannaFamiliarPoint,vannaFamiliarIntercept} from '../src/game/heroes/vanna.js';
 
 function setup(){
   const HOOKS={newGame:[],cleanup:[],update:[]};
-  const g={t:0,raid:null,p:{x:0,y:0,r:16},roster:{},evo:[],fx:[],projs:[],enemies:[],technique:{radius:140,pulse:45}};
+  const g={t:0,raid:null,p:{x:0,y:0,r:16},roster:{},evo:[],fx:[],projs:[],enemies:[],technique:SPECIALIZATIONS.vanna.base};
   const hits=[];
   const api={G:g,HEROES:{},CAST:{},AUTO:{},HOOKS,aimDir:()=>[1,0],movementInput:()=>[0,0],rm:r=>r,
     nearest:(x,y,reach)=>g.enemies.filter(e=>!e.dead&&Math.hypot(e.x-x,e.y-y)<reach)
@@ -143,4 +144,18 @@ test('captured foes keep other stuns and are released on arena transitions or cl
   cleanup();
   assert.equal(isLoomBound(g,target),false);
   assert.equal(target.stun,6);
+});
+
+test('Loose Weave slows on a familiar hit without shortening slows or affecting bosses',()=>{
+  const {g,enemy,cast,step}=setup();
+  g.technique=SPECIALIZATIONS.vanna.paths[1].values;
+  const ghost=enemy(35,0,{slowT:2}),boss=enemy(40,0,{boss:true});
+  cast(3);step(.1);
+  assert.equal(ghost.hp,968);
+  assert.equal(ghost.slowT,2);
+  ghost.slowT=0;step(.7);
+  assert.equal(ghost.slowT,.8);
+  ghost.dead=true;step(1.3);
+  assert.equal(boss.hp,968);
+  assert.equal(boss.slowT,undefined);
 });

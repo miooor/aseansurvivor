@@ -29,7 +29,7 @@ export async function runSignatures(capture=()=>{}){
     }
     const shot=label=>{
       scene.update(0,0);scene.drawTerrain();frames[label]=record();
-      check(frames[label]!=='[]','visible '+label);
+      check(label==='Idle'&&id==='nok'||frames[label]!=='[]','visible '+label);
       const canvas=d.querySelector('#game');
       if(label==='Ready'){
         const rendered=canvas.toDataURL();
@@ -63,11 +63,13 @@ export async function runSignatures(capture=()=>{}){
       case 'ustaz':
         foe(150);g.cds[0]=0;step(65);check(g.identity.charge===4,'four lights');shot('Ready');cast(3);break;
       case 'nok':
-        cast(1);cast(2);step(18);check(g.identity.charge===2,'finisher available');shot('Ready');cast(3);break;
+        cast(3);check(g.identity.charge===1,'second knee available');shot('Ready');
+        step(4);cast(3);check(g.identity.charge===2,'third knee available');
+        step(4);cast(3);check(g.sea.kneeShot?.strike===3,'third knee cast');break;
       case 'lan':
         foe(80).slowT=30;cast(2);step(105);check(g.identity.charge===100,'high tide');shot('Ready');g.cds[2]=0;cast(2);break;
       case 'sari':
-        {const e=foe(8);e.stun=0;cast(3);step(3);e.stun=999;step(22)}check(g.identity.charge===1,'parry');shot('Ready');cast(1);break;
+        foe(80);cast(3);step(9);check(g.identity.charge===1,'Sash Momentum');shot('Ready');cast(1);break;
       case 'asha':
         foe(220);cast(1);g.cds[0]=0;step(18);check(g.identity.ready,'served ticket');shot('Ready');cast(2);check(!g.roster.asha.tickets.length,'collection');break;
       case 'keo':

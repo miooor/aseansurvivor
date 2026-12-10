@@ -157,13 +157,17 @@ function bounty(){const g=start();equip('bountySeal');g.p.hp=50;g.ult=0;let e=ta
 function relicBoundaries(){
   let g=start('lan');equip('thornEcho');const e=target(g);e.slowT=99;cast(2);cast(2);cast(2);check('Item pulse does not generate Lan signature charge',g.identity.charge===0);const count=g.itemState.thornEcho;damage(e,10,{origin:'item'});check('Item projectile cannot advance pulse counter',g.itemState.thornEcho===count);g.sea.allies=[];g.projs=[];g.cds[0]=0;step();check('Basic casts never advance pulse counter',g.itemState.thornEcho===count);cast(4);check('Ultimate never advances pulse counter',g.itemState.thornEcho===count);equip('aftershockBell');equip('thornEcho');check('Removing pulse item resets its count',!g.itemState.thornEcho);
   g=start();equip('lastLantern');g.p.hp=10;incoming(20);step(41);equip('aftershockBell');equip('lastLantern');incoming(20);check('Replacement cannot restore consumed lethal rescue',g.over&&g.p.hp===0);g=start();equip('lastLantern');g.p.hp=10;incoming(20);check('New run restores one lethal rescue',!g.over&&g.p.hp===1);
-  g=start('nok');equip('lastLantern');cast(3);g.p.hp=10;incoming(12);check('Hero mitigation happens before lethal decision',Math.abs(g.p.hp-1.6)<.001&&!g.lastLanternUsed);step(8);incoming(20);check('Mitigated lethal damage still triggers Lantern',g.p.hp===1&&g.lastLanternUsed);
-  g=start('sari');equip('lastLantern');cast(3);g.p.hp=10;incoming(20);check('Parry does not consume Last Lantern',g.p.hp===10&&!g.lastLanternUsed);
+  g=start('nok');equip('lastLantern');cast(3);g.p.hp=10;incoming(12);check('Triple Knee leaves Last Lantern available for a lethal hit',g.p.hp===1&&g.lastLanternUsed&&g.sea.kneeString?.count===1);
+  g=start('sari');equip('lastLantern');target(g,80);g.p.face=[1,0];cast(3);g.p.hp=10;incoming(20);check('Sash Reversal leaves Last Lantern available for a lethal hit',g.p.hp===1&&g.lastLanternUsed);
   g=start();equip('aftershockBell');cast(4);g.zones=[];equip('thornEcho');equip('aftershockBell');let probe=target(g,400);check('Replacing Bell removes its temporary bonus',Math.abs(damage(probe)-100)<.001);g.ult=0;rt.tryCast(4);check('Uncharged ultimate cannot activate Bell',Math.abs(damage(probe)-100)<.001);cast(4);g.zones=[];rt.raid.enter();check('Relic remains equipped in raid',!!g.raid&&g.equipment.relic==='aftershockBell');probe=target(g,300);check('Bell damage works inside raid',Math.abs(damage(probe)-125)<.001);
 }
 function everyHero(){
   for(const hero of ['ustaz','rempit','nok','lan','sari']){
-    let g=start(hero);equip('thornEcho');const e=target(g,100);cast(2);cast(2);cast(2);check(hero+' can trigger Thorn Echo',g.texts.filter(t=>t.s==='Thorn Echo').length===1&&e.hp<10000);
+    let g=start(hero);equip('thornEcho');const e=target(g,100);
+    if(hero==='nok'){cast(3);step(4);cast(3);step(4);cast(3)}
+    else if(hero==='sari'){cast(1);cast(1);cast(1)}
+    else{cast(2);cast(2);cast(2)}
+    check(hero+' can trigger Thorn Echo',g.texts.filter(t=>t.s==='Thorn Echo').length===1&&e.hp<10000);
     g=start(hero);equip('lastLantern');g.p.hp=10;incoming(20);check(hero+' survives lethal damage at one HP',g.p.hp===1&&!g.over);step(41);incoming(20);check(hero+' second lethal damage defeats normally',g.over&&g.p.hp===0);
     g=start(hero);equip('bountySeal');g.p.hp=50;g.ult=0;const elite=target(g,250);elite.elite='Thornbound';elite.hp=1;damage(elite,10);check(hero+' gets capped-compatible elite sustain',g.p.hp===65&&Math.abs(g.ult-(g.hero.ultNeed*.1+1))<.001);
     g=start(hero);equip('aftershockBell');const distant=target(g,1000);cast(4);check(hero+' gains ultimate damage bonus',Math.abs(damage(distant)-125)<.001);

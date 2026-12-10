@@ -1,4 +1,5 @@
-import {THOUSAND_PALMS_BEAT} from '../game/heroes/nadi.js';
+import {isNokWave} from '../content/skill-visuals.js';
+import {STILL_PALM_RADIUS,THOUSAND_PALMS_BEAT} from '../game/heroes/nadi.js';
 import type {MonkKit} from './heroes/nadi';
 import {LOOM_HALF_SIZE,vannaFamiliarPoint} from '../game/heroes/vanna.js';
 import {BLADE_WHEEL_RADIUS,CRESCENT_CUT_WIDTH} from '../game/heroes/lia.js';
@@ -67,8 +68,7 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit,outlet?:
     };
     const fan=(radius:number,half:number)=>{
       const reach=radius*(.7+.3*Math.min(1,v*2.2)),height=Math.min(reach*1.4,2*radius*Math.sin(Math.min(half,Math.PI/2)));
-      // The illustration already contains the sweep. Start it at the hand
-      // or foot, with a second facing only for Sari's all-around stance.
+      // The illustration already contains the sweep. Start it at the hand or foot.
       const ground=slot!==0;
       const lift=ground?0:Math.max(32,height/2);
       stamp(slot,col,along(f,a,12+reach/2),{relief:'lane',width:reach,height,angle:a,lift,alpha:fade,ground});
@@ -91,14 +91,13 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit,outlet?:
         }
         return;
       }
-      case 'sari-1':return fan(reach??130,f.half??1.15);
       case 'nok-0':return fan(reach??89,.85);
-      case 'nok-1':return; // The flying knee carries its own sprite and raised arc.
-      case 'keo-1':return fan(240,35*Math.PI/180);
+      case 'nok-1':case 'nok-2':case 'nok-3':return; // Live poses and cues own these casts.
+      case 'keo-1':return fan(240,f.half??35*Math.PI/180);
       case 'lia-1':return lane(reach??SPECIALIZATIONS.lia.base.length,CRESCENT_CUT_WIDTH);
       case 'asha-1':return area({x:f.tx??f.x,y:f.ty??f.y},reach??90);
       case 'ustaz-3':return stamp(slot,col,f,{width:2*(reach??200),lift:0,alpha:fade*.26,ground:true});
-      case 'rempit-3':case 'lan-3':case 'nok-2':return area(f,reach??100);
+      case 'rempit-3':case 'lan-3':return area(f,reach??100);
       case 'asha-2':return; // Each payout relay carries its own sprite.
       case 'keo-3':return area(f,150);
       case 'asha-3':return fan(240,50*Math.PI/180);
@@ -114,7 +113,7 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit,outlet?:
       case 'nok-4':return area(f,f.r??180);
       case 'rempit-1':
         return stamp(1,col,f,{relief:'lane',width:96,height:42,angle:a,lift:0,alpha:fade,ground:true});
-      case 'lia-2':case 'sari-2':
+      case 'lia-2':
         return stamp(slot,col,g.p,{relief:'point',width:110,angle:a,lift:32,alpha:fade});
       default:{
         // Set the release just beyond the silhouette, at hand height.
@@ -126,6 +125,7 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit,outlet?:
 
   for(const f of g.fx){
     if(f.life<=0)continue;
+    if(hero==='sari'&&(f.hero===hero||f.flourish==='echo'||f.flourish==='sash'))continue;
     if(f.kind==='spell'&&f.hero===hero&&f.slot!==undefined){release(f,f.slot);continue}
     const frac=clamp(f.life/f.max),v=1-frac,col=reduced?2:v<.5?2:3;
     if(f.hero===hero&&f.kind==='relay'&&f.tx!==undefined&&f.ty!==undefined){
@@ -136,6 +136,7 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit,outlet?:
     }else if(f.flourish==='return'&&hero==='ustaz'){
       stamp(3,col,reduced?f:{x:f.x+(g.p.x-f.x)*v,y:f.y+(g.p.y-f.y)*v},{width:52,lift:26,alpha:frac});
     }else if(f.kind==='impact'&&f.hero===hero&&f.slot!==undefined){
+      if(hero==='nok'&&(f.slot===2||f.slot===3))continue;
       const y=f.footY??f.y,size=Math.max(56,2.3*(f.r??22));
       if(hero==='dani'){
         stamp(0,3,{x:f.x,y},{width:size*.78,angle:f.a,lift:y-f.y,alpha:Math.sqrt(frac)});
@@ -155,7 +156,11 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit,outlet?:
   }
 
   for(const q of g.projs){
-    if(q.kind==='gold-bar'||'origin' in q&&q.origin==='item')continue;
+    if(q.kind==='gold-bar'||'origin' in q&&q.origin==='item'||hero==='nok'&&isNokWave(q))continue;
+    if(hero==='sari'&&q.kind==='kris'){
+      stamp(0,inFlight,q,{width:94,height:69,lift:17,angle:Math.atan2(q.vy,q.vx)});
+      continue;
+    }
     const slot=q.hitOptions?.slot??(q.kind==='dragon'||hero==='nok'?1:0);
     const size=q.kind==='dragon'?120:Math.max(72,q.r*5);
     stamp(slot,inFlight,q,{relief:'shot',width:size,lift:size/2,angle:Math.atan2(q.vy,q.vx)});
@@ -198,13 +203,10 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit,outlet?:
       stamp(z.kind==='fire'?(z.slot??2):(z.slot??4),inFlight,z,{width:diameter,lift:0,alpha:Math.min(.7,z.life/.4),ground:true});
     }
   }
-  for(const strike of g.sea?.strikes??[]){
+  if(hero!=='sari')for(const strike of g.sea?.strikes??[]){
     stamp(4,inFlight,strike,{relief:'point',width:strike.r*1.6,angle:Math.PI/2,lift:reduced?18:90*clamp(strike.t/strike.t0)});
   }
-  for(const echo of g.sea?.images??[])stamp(2,2,echo,{width:2*echo.r,lift:0,alpha:.55,ground:true});
   for(const guard of g.sea?.allies??[])stamp(2,inFlight,guard,{relief:'point',width:84,lift:42});
-  if(g.sea?.wai&&g.sea.wai>0)stamp(3,2,g.p,{relief:'point',width:100,lift:38,alpha:.9});
-  if(g.sea?.stance&&g.sea.stance>0)stamp(3,2,g.p,{relief:'point',width:100,lift:38,alpha:.9});
   if(outlet&&(g.p.super>0||g.p.exhaust>0)){
     const boost=g.p.super>0;
     const hot=g.p.exhaust>0;
@@ -219,12 +221,12 @@ export function drawPaintedEffects(g:RunState,reduced:boolean,emit:Emit,outlet?:
 
 // Projectiles, persistent summons, and a moving breaker take ownership quickly.
 const RELEASE_DURATIONS:Record<string,number>={
-  'lia-2':.2,'sari-2':.2,'mira-4':.16,'lia-4':.16,'lan-1':.18,
+  'lia-2':.2,'mira-4':.16,'lia-4':.16,'lan-1':.18,
   'ustaz-2':.22,'keo-2':.18,'vanna-1':.42,'vanna-2':.48
 };
 
 const CONTACT_SLOTS:Record<string,Record<string,number>>={
-  nok:{tip:1},rempit:{ignition:3},sari:{echo:1},lan:{ripple:2},
+  nok:{tip:1},rempit:{ignition:3},lan:{ripple:2},
   keo:{'echo-land':4,downbeat:4},
   asha:{'':2},lia:{'':0}
 };
@@ -234,15 +236,14 @@ function drawMonkPaint(g:RunState,reduced:boolean,emit:Emit){
   function stamp(p:Point,frame:number,width:number,height:number,lift:number,style:Partial<PaintedSprite>={}){
     emit({hero:'nadi',frame,x:p.x,y:p.y,width,height,lift,angle:0,originX:.5,alpha:1,ground:false,...style});
   }
+  for(const palm of g.projs){
+    if(palm.kind==='buddha-palm')stamp(palm,0,58,70,36);
+    if(palm.kind==='guard-palm')stamp(palm,13,48,58,30);
+  }
   for(const f of g.fx){
-    if(f.hero!=='nadi')continue;
-    const alpha=Math.min(1,f.life/.10),angle=f.a??0;
-    if(f.kind==='spell'&&f.slot===0){
-      const d=32+(reduced?.55:1-f.life/f.max)*30;
-      stamp({x:f.x+d*Math.cos(angle),y:f.y+d*Math.sin(angle)},0,42,52,35,{alpha});
-    }else if(f.kind==='impact'&&f.slot!==4){
+    if(f.hero==='nadi'&&f.kind==='impact'){
       const y=f.footY??f.y;
-      const size=f.c==='#ffe66b'?56:37;
+      const size=f.slot===4?72:f.c==='#ffe66b'?56:37;
       stamp({x:f.x,y},2,size,size*1.05,y-f.y,{alpha:Math.min(.8,f.life/f.max)});
     }
   }
@@ -262,16 +263,20 @@ function drawMonkPaint(g:RunState,reduced:boolean,emit:Emit){
     stamp(p,8,Math.min(58,Math.max(1,distance)),width,5,
       {angle:Math.atan2(ay,ax),ground:true,originX:1,alpha:wave.empowered?.98:.8});
     if(wave.empowered)stamp(p,0,64,82,39);
+    if(wave.palms){
+      for(const side of [-1,1]){
+        const span=width*.29*side;
+        stamp({x:p.x-ay*span-ax*18,y:p.y+ax*span-ay*18},side<0?4:7,47,60,31,{alpha:.82});
+      }
+    }
   }
-  if(s?.guard&&s.guard.until>g.t)stamp(g.p,12,68,72,42,{alpha:.42});
-  const ward=s?.ward;
-  if(!ward||ward.until<=g.t)return;
-  const fade=Math.min(1,(ward.until-g.t)*4);
-  stamp(ward,16,112,122,60,{alpha:fade});
-  for(const monk of ward.monks){
-    const swing=monk.swingUntil>g.t,side=Math.cos(monk.angle);
-    const lift=37+(reduced?0:2*Math.sin(g.t*8+monk.angle));
-    stamp(monk,side<0?18:17,61,74,lift,{alpha:(swing?.96:.82)*fade});
-    if(swing)stamp({x:monk.x+side*25,y:monk.y+Math.sin(monk.angle)*25},19,37,42,34,{alpha:fade});
+  if(s?.guard&&s.guard.until>g.t){
+    const {guard}=s,perfect=!guard.spent&&guard.perfectUntil>g.t;
+    const phase=reduced?0:(g.t-guard.start)*1.8;
+    const alpha=(perfect?.95:.78)*Math.min(1,(guard.until-g.t)*8);
+    for(let i=0;i<8;i++){
+      const angle=Math.PI/8+i*Math.PI/4+phase;
+      stamp(along(g.p,angle,STILL_PALM_RADIUS),12+i%2,44,54,25,{alpha});
+    }
   }
 }

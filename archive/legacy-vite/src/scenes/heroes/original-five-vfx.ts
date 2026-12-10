@@ -189,7 +189,7 @@ function engine(p:Paint,f:Effect,v:number){
   }
 }
 
-function boxing(p:Paint,f:Effect,g:RunState,v:number,t:number,age:number,reduced:boolean){
+function boxing(p:Paint,f:Effect,v:number,age:number,reduced:boolean){
   const a=f.a||0;
   const at=(d:number,w:number,h:number)=>local(f,a,d,w,h);
   switch(f.slot){
@@ -218,36 +218,6 @@ function boxing(p:Paint,f:Effect,g:RunState,v:number,t:number,age:number,reduced
           f.y+(center.y-f.y)*u+Math.cos(a)*side*16,
           6+(lift+10)*u*u
         ]),3,linen,.72);
-      }
-      break;
-    }
-    case 2:{
-      const pull=!!f.half,r=(f.range||103)*(pull?1-.48*v:.55+.45*v);
-      for(let i=0;i<2;i++){
-        const b=a+i*Math.PI+v*2.8;
-        const edge=(u:number,out:boolean)=>polar(f,r*(out?1:.72+.27*u),b+u*2.2,9+28*u);
-        p.sheet(12,u=>edge(u,true),u=>edge(u,false),pull?brass:wrap);
-        p.line(knots(12,u=>edge(u,true)),3,linen);
-        // Fold the leading elbow up into a hooked ridge at shoulder height.
-        const ridge=polar(f,r*.9,b+2.2,54);
-        p.face([edge(.64,true),edge(1,true),ridge],pull?linen:brass);
-        p.face([edge(.64,false),ridge,edge(1,false)],pull?brass:copper);
-        for(const u of [.15,.28,.41])p.line([edge(u,false),edge(u+.06,true)],2,ivory);
-      }
-      break;
-    }
-    case 3:{
-      // A braided headband and two hanging ends, clear of the character's face.
-      const braid=(u:number,s:number)=>polar(g.p,39,u*TAU,12+s*4*Math.sin(u*TAU*5+t));
-      p.sheet(40,u=>braid(u,1),u=>braid(u,-1),wrap);
-      p.line(knots(40,u=>braid(u,1)),2.7,linen);
-      for(let i=0;i<12;i++){
-        const u=i/12;
-        p.line([braid(u,1),braid(u+.035,-1)],3.4,i%3?brass:wrap);
-      }
-      for(const s of [-1,1]){
-        const base=polar(g.p,39,Math.PI/2,14);
-        p.cut(base,[[0,0],[s*8,4],[s*23,-13],[s*31,-23],[s*18,-20]],s<0?wrap:linen);
       }
       break;
     }
@@ -323,66 +293,14 @@ function theatre(p:Paint,f:Effect,g:RunState,v:number,t:number){
   }
 }
 
-function silat(p:Paint,f:Effect,g:RunState,v:number,t:number){
-  const a=f.a||0;
-  switch(f.slot){
-    case 0:
-      p.line([local(f,a,0,-14,25),local(f,a,21,-7,22),local(f,a,32,4,19)],3.6,rose);break;
-    case 1:{
-      const half=f.half??1.15,r=f.range||130;
-      const edge=(u:number,outer:boolean)=>polar(f,r*(outer?1:1-.30*Math.sin(Math.PI*u)),
-        a-half+2*half*u*Math.min(1,.32+3*v),12+23*u+7*Math.sin(Math.PI*(u-v)));
-      p.sheet(32,u=>edge(u,true),u=>edge(u,false),plum);
-      p.line(knots(32,u=>edge(u,true)),4,rose);
-      for(let i=1;i<8;i++)p.line([edge(i/9,false),edge(i/9+.04,true)],2,brass);
-      break;
-    }
-    case 2:
-      for(const echo of g.sea?.images||[]){
-        for(let i=0;i<3;i++){
-          const at=(d:number,w:number,h:number)=>local(echo,a,d,w+i*6,h);
-          p.face([at(-28,-10,4),at(-3,-6,24),at(18,0,41),at(5,2,18)],i===1?rose:violet);
-          p.line([at(-27,-9,5),at(-3,-5,25),at(16,0,39)],2,i===1?ivory:brass);
-        }
-      }
-      break;
-    case 3:{
-      // Upright palm with individually separated fingers on overlapping cuffs.
-      const hand:Knot=[g.p.x+30,g.p.y,48+2*Math.sin(t*2)];
-      p.cut(hand,[[-12,-9],[9,-11],[15,6],[6,12],[-9,11],[-15,1]],violet);
-      for(let i=0;i<4;i++){
-        const x=-10+i*6,h=[20,29,26,19][i];
-        p.cut(hand,[[x,5],[x-2,h-3],[x+1,h],[x+4,h-2],[x+5,6]],rose);
-      }
-      p.cut(hand,[[-11,1],[-23,13],[-25,9],[-18,-4],[-9,-9]],rose);
-      p.line([[hand[0]-8,hand[1],hand[2]+4],[hand[0]+3,hand[1],hand[2]-2],[hand[0]+8,hand[1],hand[2]+3]],2,plum);
-      p.cut(hand,[[-12,-7],[10,-11],[8,-19],[-10,-14]],brass);
-      break;
-    }
-    case 4:{
-      const spread=.52+.48*Math.min(1,v*10);
-      for(const s of [-1,1])for(let i=0;i<7;i++){
-        const root:Knot=[g.p.x+s*(9+i*3),g.p.y-i*2,29+i*3];
-        const length=(74+16*Math.sin(i*.54)+i*7)*spread,height=(3+i*21)*spread+4*Math.sin(t*2);
-        const shape:XY[]=[[0,0],[s*length*.32,height*.12-6],[s*length*.78,height*.6-5],[s*length,height],[s*length*.62,height*.67+6],[s*length*.25,height*.3+6]];
-        p.cut(root,shape,i%2?plum:violet);
-        p.cut(root,[[s*length*.58,height*.47],[s*length*.83,height*.66-4],[s*length,height],[s*length*.74,height*.71]],i%2?rose:brass);
-        p.line([root,[root[0]+s*length*.62,root[1],root[2]+height*.56],[root[0]+s*length,root[1],root[2]+height]],2.3,i%2?brass:rose);
-      }
-      break;
-    }
-  }
-}
-
 export function drawOriginalCast(batch:SpellRibbons,f:Effect,g:RunState,reduced:boolean){
   const age=f.max-f.life,v=reduced?.59:Math.min(1,age/f.max),t=reduced?0:age;
   const p=new Paint(batch,Math.min(1,.7+age*6,f.life/.12));
   switch(f.hero){
     case 'ustaz':dawn(p,f,g,v,reduced);break;
     case 'rempit':engine(p,f,v);break;
-    case 'nok':boxing(p,f,g,v,t,age,reduced);break;
+    case 'nok':boxing(p,f,v,age,reduced);break;
     case 'lan':theatre(p,f,g,v,t);break;
-    case 'sari':silat(p,f,g,v,t);break;
   }
 }
 

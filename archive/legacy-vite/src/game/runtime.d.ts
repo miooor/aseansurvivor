@@ -18,6 +18,7 @@ export interface Enemy extends Point {
 }
 export interface Effect extends Point {
   kind?: string; c?: string; life: number; max: number; r?: number; size?: number;
+  empowered?: boolean; landX?:number; landY?:number; heavy?:boolean; count?:number;
   waveIndex?:number; footY?:number; reedCount?:number; castAt?:number; cross?:Point; tx?:number; ty?:number; flourish?:string; skill?: string; hero?: string; slot?: number; range?: number; a?: number; half?: number; len?: number; w?: number;
 }
 export interface RaidState {
@@ -30,6 +31,7 @@ export interface RaidState {
 }
 export interface Encounter extends Point {
   id:string; name:string; slot:string; status:string; discovered:boolean; track?:number; hp?:number;
+  voice:{name:string;row:number|null}; caller?:Point;
   guidance?:Point & {verb:string;label:string};
   companion?:Point & {moving:boolean};
 }
@@ -38,6 +40,7 @@ export interface RunState {
   routeChallenge:{definition:{name:string;entry:Point};enemies:Enemy[];started:boolean;cleared:boolean}|null;
   practice:{complete:boolean;noCooldown:boolean}|null;
   bunian?:Point & {greeted:boolean; talking?:boolean; dismissed?:boolean; line?:number};
+  speaker?:Point|null; residents:(Point & {name:string;row:number;line:string})[];
   encounters:Record<string,Encounter>;
   jettyWork?:{active:boolean;elapsed:number};
   wauWind?:{phase:'ready'|'raising'|'gust'|'cooldown';progress:number};
@@ -53,6 +56,7 @@ export interface RunState {
   t: number; clock: number; shake: number; paused: boolean; choosing: boolean; over: boolean;
   level: number; pending: number; kills: number; coins: number; ult: number;
   raid: {won?: boolean} | null; boss: Enemy | null; raidBoss?: Enemy | null;
+  keris: (Point & {phase:'idle'|'strike'|'return'; elapsed:number; angle:number}) | null;
   enemies: Enemy[];
   zones: (Point & {kind: string; slot?:number; life: number; max: number; r: number; c?:string})[];
   equipmentDrops: (Point & {event:string; slot:string; item?:string; collectAt:number})[];
@@ -61,17 +65,27 @@ export interface RunState {
   shrineId: keyof typeof import('../content/shrines.js').SHRINES | null;
   shrineT: number;
   pups: (Point & {type: string; t: number; life: number})[];
-  projs: (Point & {hero?:string; hitOptions?:{hero?:string;slot?:number}; kind?: string; r: number; spin?: number; back?: boolean; vx: number; vy: number})[];
+  projs: (Point & {hero?:string; kneeStrike?:number; kneeSide?:number; hitOptions?:{hero?:string;slot?:number}; kind?: string; r: number; spin?: number; back?: boolean; vx: number; vy: number})[];
   eprojs: (Point & {r: number; c?: string})[];
   marbles: Point[]; durians: (Point & {t: number})[];
   fx: Effect[];
   texts: (Point & {s: string; size: number; c: string; life: number; max: number; kind?: string; lane?: number})[];
   orbit: {ang: number; n: number; rad: number; holy: boolean} | null;
   sea?: {
-    allies: Point[]; images: (Point & {t: number; r: number})[];
+    allies: Point[]; images: (Point & {t: number; r: number; slot?: number; a?: number})[];
     strikes: (Point & {r: number; t: number; t0: number; kind: string})[];
-    fx: Effect[]; stance: number; wai: number; show: number;
-    knee: {ax:number; ay:number; elapsed:number; duration:number} | null;
+    fx: Effect[]; show: number;
+    kerisFlight: {
+      age:number; duration:number;
+      blades:(Point & {
+        id:number; height:number; angle:number; elapsed:number; target:Enemy|null;
+        phase:'launch'|'travel'|'hover'|'dive'|'bank';
+      })[];
+    } | null;
+    knee: {ax:number; ay:number; elapsed:number; duration:number; radius:number} | null;
+    cyclone: {ax:number; ay:number; elapsed:number; duration:number; radius:number} | null;
+    kneeString: {count: number; until: number; nextAt: number} | null;
+    kneeShot: {strike: number; side: number; ax: number; ay: number; elapsed: number; duration: number} | null;
     leap: {t: number; dur: number; tx: number; ty: number} | null;
   };
 }

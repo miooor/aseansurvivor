@@ -1,3 +1,4 @@
+import {firstCircleContact} from '../geometry.js';
 import {goldDustDuration} from '../skill-ranks.js';
 import {fireAtNearest,installKitState,showCooldown} from './direct-skills.js';
 
@@ -10,6 +11,9 @@ const GOLD_DUST_SLOPE=Math.tan(GOLD_DUST_HALF);
 const GOLD='#f6c34e';
 const SPIN_TURNS=3, SPIN_MOVE_MULTIPLIER=1.35;
 export const SPIN_TRAIL_LIFE=.24;
+export const DEEP_GOLD_RIVET_RADIUS=9;
+export const DEEP_GOLD_MUZZLE=20;
+const RIVET_RANGE=340, RIVET_SPEED=700, RIVET_INTERVAL=.55, RIVET_WINDUP=.18;
 const CHANNELS={
   1:{duration:1.8,interval:.18/SPIN_TURNS},
   4:{duration:3,interval:.20}
@@ -25,6 +29,10 @@ export function goldSpinMoveMultiplier(g){
 export function goldDustBuff(g){
   const state=g.roster.dani;
   return state?.raid===g.raid&&state?.dust?.until>g.t+1e-8?state.dust:null;
+}
+
+export function deepGoldLauncher(g){
+  return !g.raid?.won&&goldDustBuff(g)?g.roster.dani.launcher:null;
 }
 
 function rainTarget(g){
@@ -63,7 +71,50 @@ export function installDani(api){
       {key:'F',name:'Make It Rain',baseDamage:23,damageLabel:'Base damage per wave',desc:'Automatically target the largest group around an enemy within 360 units. Five waves land there. F stays ready if no enemies are in range.',up:'+25% damage per wave and shorter cooldown.',cd:8},
       {key:'R',name:'Bullion Barrage',baseDamage:26,damageLabel:'Base damage per bar',desc:'Channel for 3s and fire a gold bar every 0.20s. Each bar can hit three enemies. Move to steer the stream.',up:'+25% damage per bar.',cd:0,ult:true}
     ]};
-  const state=installKitState(api,'dani',()=>({channel:null,rain:null,dust:null,trail:[]}));
+  const state=installKitState(api,'dani',()=>({channel:null,rain:null,dust:null,launcher:null,trail:[]}));
+
+  function laneLength(launcher){
+    const {x,y,ax,ay}=launcher;
+    const clear=distance=>{
+      const end={x:x+ax*distance,y:y+ay*distance};
+      return api.walkable(end.x,end.y,DEEP_GOLD_RIVET_RADIUS)&&api.clearLine(launcher,end,DEEP_GOLD_RIVET_RADIUS);
+    };
+    if(clear(RIVET_RANGE))return RIVET_RANGE;
+    // The entire segment must be clear, so the endpoint can only move toward the first blocker.
+    let low=0,high=RIVET_RANGE;
+    while(high-low>.5){
+      const distance=(low+high)/2;
+      if(clear(distance))low=distance;
+      else high=distance;
+    }
+    return low;
+  }
+
+  function updateLauncher(g,launcher,dt){
+    const {x,y,ax,ay,shot}=launcher;
+    if(shot){
+      const distance=Math.min(launcher.length,shot.distance+dt*RIVET_SPEED);
+      const tx=x+ax*distance,ty=y+ay*distance;
+      let target=null,contact=Infinity;
+      for(const e of g.enemies){
+        if(e.dead||e.nightEcho==='gasp'||e.type==='body'&&!e.near)continue;
+        const t=firstCircleContact(shot.x,shot.y,tx,ty,e.x,e.y,e.r+DEEP_GOLD_RIVET_RADIUS);
+        if(t<contact&&api.clearLine(shot,e,0)){target=e;contact=t}
+      }
+      if(target||distance>=launcher.length)launcher.shot=null;
+      else Object.assign(shot,{x:tx,y:ty,distance});
+      if(target)hit(target,launcher.damage,{hero:'dani',slot:2,deepGoldRivet:true});
+    }
+    if(!g.won&&!g.raid?.won&&readyAt(launcher.next,g.t)){
+      launcher.next+=RIVET_INTERVAL;
+      // A gangway can open while the launcher is active.
+      launcher.length=laneLength(launcher);
+      if(launcher.length>DEEP_GOLD_MUZZLE){
+        launcher.shot={x:x+ax*DEEP_GOLD_MUZZLE,y:y+ay*DEEP_GOLD_MUZZLE,distance:DEEP_GOLD_MUZZLE};
+        launcher.firedAt=g.t;
+      }
+    }
+  }
 
   function startChannel(rank,slot){
     const g=api.G,s=state();
@@ -71,7 +122,10 @@ export function installDani(api){
     const {p}=g,[ax,ay]=p.moving?p.face:aimDir();
     const {duration,interval}=CHANNELS[slot],angle=Math.atan2(ay,ax);
     s.channel={slot,ax,ay,startAngle:angle,started:g.t,next:g.t+(slot===4?.06:interval/2),end:g.t+duration,damage:hero.skills[slot].baseDamage*rm(rank)};
-    if(slot===1)s.channel.nextTurnCue=1;
+    if(slot===1){
+      s.channel.nextTurnCue=1;
+      if(g.evo[1])s.channel.swept=new Set();
+    }else if(g.evo[4])s.channel.bars=0;
     return {angle};
   }
 
@@ -98,16 +152,27 @@ export function installDani(api){
       shot.next+=interval;
       if(slot===1){
         const angle=spinAngle(shot,at),ax=Math.cos(angle),ay=Math.sin(angle);
+        const swept=at>=shot.started+2*duration/SPIN_TURNS?shot.swept:null;
         each(p.x,p.y,GOLD_DUST_RANGE,(e,dx,dy)=>{
           const forward=dx*ax+dy*ay,side=Math.abs(dx*ay-dy*ax);
           if(!g.won&&forward>=0&&side<=forward*GOLD_DUST_SLOPE+e.r&&api.clearLine(p,e,0)){
-            hit(e,shot.damage,{hero:'dani',slot});
+            const distance=Math.hypot(dx,dy);
+            const push=swept&&distance&&!e.boss&&e.type!=='body'&&!swept.has(e);
+            const kb=push?[160*dx/distance,160*dy/distance]:undefined;
+            if(hit(e,shot.damage,{hero:'dani',slot,kb})&&push)swept.add(e);
           }
         });
       }else{
         const {ax,ay}=shot,speed=850;
-        g.projs.push({kind:'gold-bar',hero:'dani',x:p.x+ax*24,y:p.y+ay*24,vx:ax*speed,vy:ay*speed,r:13,
-          dmg:shot.damage,life:.58,pierce:3,hit:new Set(),hitOptions:{hero:'dani',slot}});
+        function fireBar(dx,dy,damage,life,pierce){
+          g.projs.push({kind:'gold-bar',hero:'dani',x:p.x+dx*24,y:p.y+dy*24,vx:dx*speed,vy:dy*speed,r:13,
+            dmg:damage,life,pierce,hit:new Set(),hitOptions:{hero:'dani',slot}});
+        }
+        if(shot.bars!==undefined&&++shot.bars%5===0){
+          const angle=Math.atan2(ay,ax);
+          for(const offset of [-.5,.5])fireBar(Math.cos(angle+offset),Math.sin(angle+offset),shot.damage/2,.32,1);
+        }
+        fireBar(ax,ay,shot.damage,.58,3);
       }
     }
     if(readyAt(shot.end,g.t)){
@@ -125,8 +190,12 @@ export function installDani(api){
     if(!rain)return;
     while(!g.won&&rain.wave<COIN_RAIN_WAVES&&readyAt(rain.next,g.t)){
       let landed=false;
-      each(rain.x,rain.y,COIN_RAIN_RADIUS,e=>{
-        if(!g.won&&hit(e,rain.damage,{hero:'dani',slot:3}))landed=true;
+      each(rain.x,rain.y,COIN_RAIN_RADIUS,(e,dx,dy)=>{
+        const distance=Math.hypot(dx,dy);
+        const force=Math.min(140,distance*3);
+        const kb=rain.magnet&&rain.wave===0&&distance&&!e.boss&&e.type!=='body'
+          ?[-force*dx/distance,-force*dy/distance]:undefined;
+        if(!g.won&&hit(e,rain.damage,{hero:'dani',slot:3,kb}))landed=true;
       });
       if(landed&&!rain.released){
         rain.released=true;
@@ -141,11 +210,26 @@ export function installDani(api){
   }
 
   CAST.dani=[
-    rank=>fireAtNearest(api,rank,{range:360,speed:440,pierce:2}),
+    rank=>{
+      const g=api.G,{p}=g,start=g.projs.length;
+      if(fireAtNearest(api,rank,{range:360,speed:440,pierce:2})===false)return false;
+      if(g.evo[0]&&p.moving){
+        const [ax,ay]=p.face;
+        g.projs.splice(start,0,{kind:'nur',hero:'dani',x:p.x,y:p.y,vx:ax*440,vy:ay*440,r:7,
+          dmg:hero.basicDamage*rm(rank)/2,life:200/440,pierce:1,hit:new Set(),hitOptions:{hero:'dani',slot:0}});
+      }
+    },
     rank=>startChannel(rank,1),
     rank=>{
-      const g=api.G,{damage,fireRate}=g.technique;
-      state().dust={started:g.t,until:g.t+goldDustDuration(rank,g.evo[2]),damage,fireRate};
+      const g=api.G,s=state(),{damage,fireRate,extraDuration,moveSpeed,rivetDamage}=g.technique;
+      s.dust={started:g.t,until:g.t+goldDustDuration(rank,g.evo[2],extraDuration),damage,fireRate,moveSpeed};
+      s.launcher=null;
+      if(!rivetDamage||g.raid?.won)return;
+      const {x,y,face}=g.p;
+      const [dx,dy]=aimDir({joystickHeading:true});
+      const [ax,ay]=dx||dy?[dx,dy]:face;
+      const launcher={x,y,ax,ay,next:g.t+RIVET_WINDUP,firedAt:-Infinity,damage:rivetDamage*rm(rank),shot:null};
+      s.launcher={...launcher,length:laneLength(launcher)};
     },
     rank=>{
       const g=api.G,s=state(),target=rainTarget(g);
@@ -153,12 +237,16 @@ export function installDani(api){
         if(!g.autoAim)api.text(g.p.x,g.p.y-48,'No targets in range',GOLD,15);
         return false;
       }
-      s.rain={x:target.x,y:target.y,next:g.t+.38,wave:0,released:false,damage:hero.skills[3].baseDamage*rm(rank)};
+      s.rain={x:target.x,y:target.y,next:g.t+.38,wave:0,released:false,damage:hero.skills[3].baseDamage*rm(rank),magnet:g.evo[3]};
     },
     rank=>startChannel(rank,4)
   ];
 
-  HOOKS.dmgMul.push((_enemy,options)=>options.origin==='item'?1:goldDustBuff(api.G)?.damage??1);
+  HOOKS.dmgMul.push((_enemy,options)=>options.origin==='item'||options.deepGoldRivet?1:goldDustBuff(api.G)?.damage??1);
+  HOOKS.defeat?.push(enemy=>{
+    const g=api.G;
+    if(g.hero.id==='dani'&&enemy===g.raidBoss)state().launcher=null;
+  });
   HOOKS.update.push(dt=>{
     const g=api.G;
     if(g.hero.id!=='dani'||g.won)return;
@@ -167,6 +255,8 @@ export function installDani(api){
     updateChannel(g,s,dt);
     updateRain(g,s);
     if(s.dust&&readyAt(s.dust.until,g.t))s.dust=null;
+    if(!s.dust||g.won||g.raid?.won)s.launcher=null;
+    else if(s.launcher)updateLauncher(g,s.launcher,dt);
     showCooldown(g,3,s.rain?'Coins falling':undefined);
   });
   AUTO.dani={independent:true,order:[2,4,3,1],when:[

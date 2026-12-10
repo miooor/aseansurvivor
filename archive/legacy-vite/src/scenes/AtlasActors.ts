@@ -5,11 +5,15 @@ import {HALF} from '../content/world.js';
 import {ELEVATION_SPACING,ELEVATION_STRIDE} from '../content/regional-landforms.js';
 
 
-// Both passes use exactly the same frame, trim, pivot and rotation. For the
+// Both passes use the same frame, trim, pivot, rotation and bend. For the
 // shadow pass the upright cutout is projected onto the ground along the sun.
 const vertex=`
   attribute vec4 pose, dimensions, frameRect, ink;
   attribute vec4 style;
+  #ifdef SCENERY_BEND
+    attribute vec4 bend;
+    uniform float sceneryTime;
+  #endif
   uniform vec3 lightDirection;
   uniform sampler2D heightMap;
   varying vec2 atlasUV;
@@ -28,6 +32,15 @@ const vertex=`
   }
   void main(){
     vec2 p=(uv-vec2(dimensions.z,1.-dimensions.w))*dimensions.xy;
+    #ifdef SCENERY_BEND
+      if(sceneryTime>=0.&&style.y>0.){
+        float reach=clamp((uv.y-bend.x)/(bend.y-bend.x),0.,1.);
+        float span=smoothstep(bend.z,bend.z+.14,uv.x)*(1.-smoothstep(bend.w-.14,bend.w,uv.x));
+        float phase=dot(pose.xy,vec2(.012,.009));
+        float gust=.72*sin(sceneryTime*1.78+phase)+.28*sin(sceneryTime*3.4+phase*.64+uv.x*1.8);
+        p.x+=dimensions.x*style.y*reach*reach*span*gust;
+      }
+    #endif
     float a=-style.x;
     p=mat2(cos(a),sin(a),-sin(a),cos(a))*p;
     vec3 foot=vec3(pose.x,0.,pose.y*${GROUND_DEPTH});
@@ -59,6 +72,9 @@ const vertex=`
       cropUV.y=.5+(cropUV.y-.5)*mix(1.,.55,lane);
     #endif
     atlasUV=frameRect.xy+cropUV*frameRect.zw;crop=frameRect;tint=ink;fill=style.y;airborne=pose.z;
+    #ifdef SCENERY_BEND
+      fill=0.;
+    #endif
     #ifdef SILHOUETTE
       tint.a*=pose.w;
     #endif
@@ -145,24 +161,31 @@ class ActorSheet{
   readonly shadow:THREE.Mesh;
   private capacity=16;
   private colour=new THREE.Color();
+  private bends:boolean;
   constructor(private atlas:THREE.Texture<HTMLImageElement|HTMLCanvasElement>,light:THREE.Vector3,
-    heightMap:THREE.IUniform<THREE.DataTexture|null>,private effect:boolean,effectKey:string){
-    const quad=new THREE.PlaneGeometry(1,1,effect?4:2,effect?4:2);
+    heightMap:THREE.IUniform<THREE.DataTexture|null>,sceneryTime:THREE.IUniform<number>,private effect:boolean,key:string){
+    this.bends=key==='regional-foliage'||key==='stage-scene-props';
+    const divisions=this.bends?8:effect?4:2;
+    const quad=new THREE.PlaneGeometry(1,1,divisions,divisions);
     this.geometry.setIndex(quad.index);
     this.geometry.setAttribute('position',quad.getAttribute('position'));
     this.geometry.setAttribute('uv',quad.getAttribute('uv'));
     this.allocate();
+    const paintDefines=effect&&key!=='lia-smoke'
+      ?key==='hero-effects-lia'?{SHADOW_ART:1}:key==='hero-effects-ustaz'?{SKILL_PAINT:1,DAWN_LIGHT:1}:{SKILL_PAINT:1}
+      :{};
     const material=(shadow:boolean)=>new THREE.ShaderMaterial({
-      defines:shadow?{SILHOUETTE:1}:effect&&effectKey!=='lia-smoke'?(effectKey==='hero-effects-lia'?{SHADOW_ART:1}:effectKey==='hero-effects-ustaz'?{SKILL_PAINT:1,DAWN_LIGHT:1}:{SKILL_PAINT:1}):{},vertexShader:vertex,fragmentShader:fragment,
-      uniforms:{atlas:{value:atlas},lightDirection:{value:light},heightMap,texel:{value:new THREE.Vector2(1/atlas.image.width,1/atlas.image.height)}},
+      defines:{...(shadow?{SILHOUETTE:1}:paintDefines),...(this.bends?{SCENERY_BEND:1}:{})},
+      vertexShader:vertex,fragmentShader:fragment,
+      uniforms:{atlas:{value:atlas},lightDirection:{value:light},heightMap,sceneryTime,texel:{value:new THREE.Vector2(1/atlas.image.width,1/atlas.image.height)}},
       transparent:true,depthWrite:!shadow&&!effect,side:THREE.DoubleSide,forceSinglePass:true
     });
     this.body=new THREE.Mesh(this.geometry,material(false));this.shadow=new THREE.Mesh(this.geometry,material(true));
     this.body.frustumCulled=this.shadow.frustumCulled=false;
-    this.shadow.renderOrder=3;this.body.renderOrder=effectKey==='lia-smoke'?19:effect?21:20;
+    this.shadow.renderOrder=3;this.body.renderOrder=key==='lia-smoke'?19:effect?21:20;
   }
   private allocate(){
-    for(const [name,size] of Object.entries({pose:4,dimensions:4,frameRect:4,ink:4,style:4})){
+    for(const [name,size] of Object.entries({pose:4,dimensions:4,frameRect:4,ink:4,style:4,...(this.bends?{bend:4}:{})})){
       const buffer=new Float32Array(this.capacity*size),old=this.geometry.getAttribute(name);
       if(old)buffer.set(old.array);
       this.geometry.setAttribute(name,new THREE.InstancedBufferAttribute(buffer,size).setUsage(THREE.DynamicDrawUsage));
@@ -177,7 +200,11 @@ class ActorSheet{
     this.geometry.getAttribute('frameRect').setXYZW(i,f.x/w,1-(f.y+f.height)/h,f.width/w,f.height/h);
     this.colour.setHex(image.tint);
     this.geometry.getAttribute('ink').setXYZW(i,this.colour.r,this.colour.g,this.colour.b,image.alpha);
-    this.geometry.getAttribute('style').setXYZW(i,image.rotation,image.flash?1:0,image.flipX?1:0,image.ground?1:0);
+    const bend=image.bend;
+    // Scenery sheets use the flash slot for bend strength. Other sheets keep their usual style.
+    const style=this.bends?(bend?.strength??0):Number(!!image.flash);
+    if(this.bends&&bend)this.geometry.getAttribute('bend').setXYZW(i,bend.pin,bend.tip,bend.span?.[0]??-1,bend.span?.[1]??2);
+    this.geometry.getAttribute('style').setXYZW(i,image.rotation,style,image.flipX?1:0,image.ground?1:0);
   }
   finish(){
     const count=this.geometry.instanceCount;
@@ -198,9 +225,13 @@ class ActorSheet{
 export class AtlasActors{
   readonly group=new THREE.Group();
   readonly heightMap:THREE.IUniform<THREE.DataTexture|null>={value:null};
+  private sceneryTime:THREE.IUniform<number>={value:-1};
   private sheets=new Map<string,ActorSheet>();
   constructor(private light:THREE.Vector3){}
-  begin(){for(const sheet of this.sheets.values())sheet.geometry.instanceCount=0}
+  begin(sceneryTime=-1){
+    this.sceneryTime.value=sceneryTime;
+    for(const sheet of this.sheets.values())sheet.geometry.instanceCount=0;
+  }
   add(image:Actor,footY:number,casts:boolean){
     if(image.alpha<=0)return;
     const key=image.key;
@@ -209,7 +240,7 @@ export class AtlasActors{
       const texture=new THREE.Texture(image.frame.image);
       texture.colorSpace=THREE.SRGBColorSpace;texture.minFilter=THREE.LinearFilter;
       texture.generateMipmaps=false;texture.needsUpdate=true;
-      sheet=new ActorSheet(texture,this.light,this.heightMap,key.startsWith('hero-effects-')||key==='lia-smoke',key);
+      sheet=new ActorSheet(texture,this.light,this.heightMap,this.sceneryTime,key.startsWith('hero-effects-')||key==='lia-smoke',key);
       sheet.body.name=key;sheet.geometry.instanceCount=0;
       this.sheets.set(key,sheet);this.group.add(sheet.shadow,sheet.body);
     }

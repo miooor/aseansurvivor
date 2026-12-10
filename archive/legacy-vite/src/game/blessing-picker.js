@@ -1,8 +1,8 @@
 import {equipmentCastRank} from './equipment.js';
 import {
-  basicUpgrade, basicHitDamage, palmCounter, barrierHealing, bellReach, castCooldown, basicProjectileCount, dawnPierce, fanReach, floodRadius, exhaustDuration, flybyDuration, garudaFeathers,
-  goldDustDuration, hornFear, lanternStun, orbitBeads, poiseDuration, rainInterval, rankDamage,
-  spannerBounces, stanceDuration, kneeReach, troupeGuards
+  basicUpgrade, basicHitDamage, sashDamage, sashReach, sariSlashReach, barrierHealing, bellWaveReach, cycloneRadius, buddhaLotusDuration, castCooldown, basicProjectileCount, dawnPierce, fanReach, floodRadius, exhaustDuration, flybyDuration, kerisFlightCount,
+  goldDustDuration, hornFear, lanternStun, orbitBeads, tripleKneeReach, rainInterval, rankDamage,
+  spannerBounces, kneeReach, troupeGuards
 } from './skill-ranks.js';
 
 export function availableEvolutions(game, recipes, choice) {
@@ -20,10 +20,10 @@ export function newlyAvailableEvolutions(game, recipes, choice) {
 
 export function trackingCue(game, recipe, choice) {
   if (!recipe) return '';
-  if (choice.type === 'evo' && choice.ev.i === recipe.i) return 'Claim pinned evolution';
+  if (choice.type === 'evo' && choice.ev.i === recipe.i) return 'Claim your evolution';
   const needsRank = choice.type === 'skill' && choice.i === recipe.i && game.ranks[recipe.i] < 5;
   const needsItem = choice.type === 'pass' && choice.id === recipe.item && !game.pass[recipe.item];
-  return needsRank || needsItem ? 'Advances pin' : '';
+  return needsRank || needsItem ? 'Advances your goal' : '';
 }
 
 export function applyEvolution(game, recipe) {
@@ -34,10 +34,11 @@ export function applyEvolution(game, recipe) {
 const specialMetrics = {
   ustaz:{1:['Reach',fanReach],2:['Beads',orbitBeads],3:['Stun',(r,g) => lanternStun(r,g.technique),' s'],4:['Healing',barrierHealing,' HP/s']},
   rempit:{0:['Bounces',(r,g) => spannerBounces(r,g.evo[0])],2:['Trail duration',exhaustDuration,' s'],3:['Fear',hornFear,' s'],4:['Duration',flybyDuration,' s']},
-  nok:{0:['Reach',bellReach],1:['Reach',(r,g) => kneeReach(r,g.technique)],3:['Duration',poiseDuration,' s']},
+  nok:{0:['Wave reach',bellWaveReach],1:['Reach',(r,g) => kneeReach(r,g.technique)],2:['Kick radius',cycloneRadius],3:['Arc reach',tripleKneeReach]},
   lan:{2:['Base guards',troupeGuards],3:['Radius',(r,g) => floodRadius(r,g.technique)],4:['Strike interval',rank => rainInterval(rank)*1000,' ms']},
-  sari:{3:['Stance',(r,g) => stanceDuration(r,g.technique),' s'],4:['Feathers',garudaFeathers]},
-  dani:{2:['Duration',(r,g)=>goldDustDuration(r,g.evo[2]),' s']}
+  sari:{0:['Slash reach',sariSlashReach],3:['Sash reach',(r,g) => sashReach(r,g.technique)],4:['Flying keris',kerisFlightCount]},
+  dani:{2:['Duration',(r,g)=>goldDustDuration(r,g.evo[2],g.technique?.extraDuration),' s']},
+  nadi:{4:['Duration',(r,g)=>buddhaLotusDuration(r,g.technique),' s']}
 };
 
 export function skillChanges(game, slot) {
@@ -51,7 +52,7 @@ export function skillChanges(game, slot) {
   if(slot===0){
     const upgrade=basicUpgrade(hero.id,rank+1);
     if(upgrade)changes.push(upgrade);
-    const label=hero.id==='ustaz'?'Bolts':hero.id==='lan'?'Puppets':hero.id==='nadi'?'Targets':'Projectiles';
+    const label=hero.id==='ustaz'?'Bolts':hero.id==='lan'?'Puppets':hero.id==='nadi'?'Palms':hero.id==='sari'?'Ranged keris':'Projectiles';
     add(label,r=>basicProjectileCount(hero.id,r,game.evo[0]));
   }
   const special = specialMetrics[hero.id]?.[slot];
@@ -66,7 +67,9 @@ export function skillChanges(game, slot) {
   } else if (slot === 0) {
     add('Base hit', r => basicHitDamage(hero,r,game.evo[slot]));
   } else if (hero.id === 'sari' && slot === 3) {
-    add('Base counter', r => palmCounter(r,game.technique));
+    add('Base sash hit', r => sashDamage(r,game.technique));
+  } else if (hero.id === 'dani' && slot === 2 && game.technique?.rivetDamage) {
+    add('Base damage per rivet', r => game.technique.rivetDamage * rankDamage(r));
   }
   if (!skill.ult) add('Cooldown', r => castCooldown(skill,r,game.st.cd), ' s', 2);
   return changes;

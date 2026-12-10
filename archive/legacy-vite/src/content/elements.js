@@ -25,11 +25,11 @@ export const SKILL_ELEMENTS={
   ustaz:{1:'fire'},                         // Cahaya Fajar burns
   rempit:{0:'physical',3:'physical'},       // Spanar, Hon Kuat
   nok:{1:'fire',4:'lightning'},             // Ember Flying Knee, Hanuman Skyfall
-  sari:{0:'physical'},                      // Returning Kris
+  sari:{0:'physical'},                      // Keris Cut
   dani:{0:'physical',2:'physical',3:'physical',4:'physical'}, // Gold Melting Flamethrower uses fire
   lia:{0:'physical',3:'physical'},          // Dusk Knife, Blade Wheel
   mira:{0:'physical'},                      // Wok Knuckle
-  nadi:{2:'spirit',4:'spirit'},              // Hand of Buddha, Buddha’s Refuge
+  nadi:{2:'spirit',4:'spirit'},              // Hand of Buddha, Buddha Lotus
   vanna:{1:'physical'}                      // Ribbon Cut
 };
 

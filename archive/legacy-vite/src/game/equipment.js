@@ -147,7 +147,7 @@ export function installEquipment(api){
   HOOKS.dmgMul.push((enemy,options)=>{
     const g=api.G,stats=g.gearStats;
     let bonus=stats.damage;
-    if(options.damageType!=='environment'){
+    if(options.damageType!=='environment'&&options.origin!=='companion'){
       bonus+=options.slot===0?stats.physicalDamage:stats.skillDamage+(ITEMS[g.equipment.head]?.skillDamageBonus?.(g)??0);
     }
     return 1+(bonus+conditionalDamage(g,enemy,options));
@@ -213,11 +213,18 @@ export function installEquipment(api){
     }
     const bonuses=describeEquipmentStats(g);
     sheet.append(stats,node('h4','gear-label','Equipment bonuses'),node('p','gear-bonuses',bonuses.join(' · ')||'No stat bonuses equipped.'));
-    sheet.append(node('h4','gear-label','Hero skills'));
+    sheet.append(node('h4','gear-label','Skill ranks · This run'));
     for(const [index,skill] of g.hero.skills.entries()){
       const row=node('div','gear-skill');
-      row.append(node('kbd','',skill.key||'Auto'),node('span','',skill.name),node('small','','Rank '+equipmentCastRank(g,index,g.ranks[index])));
+      const rank=g.ranks[index], castRank=equipmentCastRank(g,index,rank);
+      const rankText='Rank '+rank+(castRank>rank?' · Cast rank '+castRank:'');
+      row.append(node('kbd','',skill.key||'Auto'),node('span','',skill.name),node('small','',rankText));
       sheet.append(row);
+    }
+    if(g.specialization){
+      const {name,description,perk}=g.specialization;
+      sheet.append(node('h4','gear-label','Chosen path'),node('strong','',name),
+        node('p','gear-bonuses',[description,perk].filter(Boolean).join(' ')));
     }
     layout.append(loadout,sheet);
     $('lootCurrent').replaceChildren(layout);
@@ -225,6 +232,8 @@ export function installEquipment(api){
 
   function showReward(g,reward){
     $('lootCurrent').replaceChildren(node('h3','gear-offer-title','Choose one reward'),node('p','gear-duration','Lasts this run'));
+    const outcome=g.encounters?.[reward.event]?.voice?.outcome;
+    if(outcome)$('lootCurrent').append(node('p','gear-effect',outcome));
     for(const id of reward.offer){
       const option=ITEMS[id],slot=option.slot,current=g.equipment[slot],previous=ITEMS[current];
       const button=node('button','gear-offer');

@@ -109,3 +109,17 @@ test('Blade Wheel reveals Lia and hits foes on both sides once',()=>{
   assert.equal(rear.slowT,2);
   assert.ok(g.roster.lia.smoke);
 });
+
+test('Deep Cut uses the live decoy window at rank-five Shadowstep',()=>{
+  for(const [time,reveal,expectedHp] of [[1,true,140],[3.1,false,152]]){
+    const {g,enemy,cast,step}=setup();
+    g.technique=SPECIALIZATIONS.lia.paths.find(path=>path.name==='Deep Cut').values;
+    cast(2,5);
+    step(time);
+    if(reveal)cast(3);
+    assert.equal(!!liaShadow(g),!reveal);
+    const target=enemy(g.p.x+50,g.p.y);
+    cast(1);
+    assert.equal(target.hp,expectedHp);
+  }
+});

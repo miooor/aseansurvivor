@@ -1,16 +1,14 @@
 import type {Actor} from './SpriteAssets';
 import type {Knot,SpellRibbons} from './SpellRibbons';
+import {HERO_STRIDE_ROWS} from '../content/hero-art.js';
 
 export interface ExhaustOutlet {x:number;y:number;dx:number;dy:number}
 type Row=readonly (readonly [number,number])[];
 // Muffler mouths in 240 × 144 atlas cells, clockwise from east. Wheelies
 // shift the entire chassis inside the cell; the foot pivot stays put.
 const idle:Row=[[71,110],[49,104],[98,109],[182,105],[191,109],[125,113],[140,113],[126,108]];
-const motion:Row[]=[
-  [[51,110],[49,99],[99,109],[182,100],[188,109],[124,114],[139,113],[126,108]],
-  [[45,107],[46,92],[97,105],[185,96],[197,104],[119,113],[140,112],[126,109]],
-  [[30,102],[40,91],[92,97],[191,92],[206,94],[120,112],[142,108],[128,107]],
-  [[47,108],[47,98],[98,109],[186,101],[195,106],[125,114],[141,113],[125,108]],
+const ride:Row=[[51,110],[49,99],[99,109],[182,100],[188,109],[124,114],[139,113],[126,108]];
+const basic:Row[]=[
   [[69,111],[52,102],[99,109],[181,102],[189,109],[125,114],[139,115],[125,111]],
   [[73,112],[48,100],[97,110],[183,103],[191,106],[127,114],[140,113],[125,109]],
   [[64,110],[49,105],[97,110],[186,106],[186,110],[126,112],[141,115],[124,108]],idle
@@ -30,7 +28,8 @@ const exits:Row=[[-1,-.23],[-.84,-.54],[-.53,-.64],[.84,-.54],[1,-.23],[.92,.39]
 
 export function bikeExhaust(actor:Actor):ExhaustOutlet{
   const frame=Number(actor.frame.name),facing=frame%8,row=Math.floor(frame/8);
-  const sockets=actor.key==='hero-skills-rempit'?skills[row]:actor.key==='hero-motion-rempit'?motion[row]:idle;
+  const sockets=actor.key==='hero-skills-rempit'?skills[row]
+    :actor.key==='hero-motion-rempit'?(HERO_STRIDE_ROWS.includes(row)?ride:basic[row-4]):idle;
   const [u,v]=sockets[facing],[dx,dy]=exits[facing];
   const x=(u/240-(actor.originX??.5))*actor.width,y=(v/144-actor.originY)*actor.height;
   const c=Math.cos(actor.rotation),s=Math.sin(actor.rotation);

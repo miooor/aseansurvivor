@@ -1,0 +1,71 @@
+// Shared silhouette for the Tempest's world sprites and the lobby canvas.
+export const KERIS_TILE = 112;
+
+export function paintTempestKeris(ctx: CanvasRenderingContext2D) {
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.4;
+  ctx.strokeStyle = '#201727';
+
+  const blade = new Path2D();
+  blade.moveTo(-14, 12);
+  blade.bezierCurveTo(-15, 3, 4, 5, 1, -4);
+  blade.bezierCurveTo(-1, -10, -13, -10, -12, -19);
+  blade.bezierCurveTo(-11, -26, 3, -27, 3, -33);
+  blade.bezierCurveTo(3, -38, -6, -39, -4, -47);
+  blade.bezierCurveTo(-1, -42, 10, -41, 11, -33);
+  blade.bezierCurveTo(13, -23, -4, -21, -2, -16);
+  blade.bezierCurveTo(0, -12, 11, -12, 11, -5);
+  blade.bezierCurveTo(13, 3, 1, 6, 1, 10);
+  blade.quadraticCurveTo(8, 8, 15, 11);
+  blade.quadraticCurveTo(8, 16, -14, 12);
+  blade.closePath();
+  const steel = ctx.createLinearGradient(-13, 0, 13, 0);
+  steel.addColorStop(0, '#dddaf1');
+  steel.addColorStop(.39, '#faf9ff');
+  steel.addColorStop(.49, '#9ea3cc');
+  steel.addColorStop(.68, '#677499');
+  steel.addColorStop(1, '#d7ddf6');
+  ctx.stroke(blade);
+  ctx.fillStyle = steel;
+  ctx.fill(blade);
+  ctx.strokeStyle = '#fbf3f2';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-8, 10);
+  ctx.bezierCurveTo(-8, 4, 9, 3, 6, -5);
+  ctx.bezierCurveTo(3, -12, -9, -11, -7, -18);
+  ctx.bezierCurveTo(-5, -25, 8, -25, 8, -32);
+  ctx.quadraticCurveTo(7, -38, -3, -45);
+  ctx.stroke();
+
+  const hilt = new Path2D();
+  hilt.moveTo(-12, 14);
+  hilt.quadraticCurveTo(2, 17, 12, 12);
+  hilt.lineTo(11, 17);
+  hilt.lineTo(4, 20);
+  hilt.quadraticCurveTo(1, 27, 8, 30);
+  hilt.bezierCurveTo(14, 33, 9, 42, 2, 40);
+  hilt.quadraticCurveTo(-8, 38, -6, 29);
+  hilt.lineTo(-3, 21);
+  hilt.quadraticCurveTo(-10, 21, -12, 14);
+  hilt.closePath();
+  ctx.strokeStyle = '#201727';
+  ctx.lineWidth = 3.4;
+  ctx.stroke(hilt);
+  ctx.fillStyle = '#8d4a48';
+  ctx.fill(hilt);
+  ctx.strokeStyle = '#ffc67f';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(-9, 16);
+  ctx.quadraticCurveTo(2, 20, 10, 15);
+  ctx.moveTo(-3, 24);
+  ctx.lineTo(2, 26);
+  ctx.moveTo(-4, 29);
+  ctx.lineTo(2, 31);
+  ctx.moveTo(-3, 35);
+  ctx.quadraticCurveTo(4, 41, 9, 35);
+  ctx.stroke();
+  ctx.restore();
+}

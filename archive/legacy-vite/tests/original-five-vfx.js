@@ -12,7 +12,8 @@ export async function originalFiveSheet(w,id){
     const g=rt.G;
     g.auto=false;g.cds[0]=slot===0?0:999;g.spawnT=g.durianT=999;
     g.ult=g.hero.ultNeed;
-    const foe=rt.makeGhost('pocong',g.p.x+(slot===0&&id==='nok'?71:175),g.p.y+5);
+    const distance=slot===0&&id==='nok'?71:slot===3&&id==='sari'?82:175;
+    const foe=rt.makeGhost('pocong',g.p.x+distance,g.p.y+5);
     foe.hp=foe.maxHp=9999;foe.spd=0;foe.stun=999;
     screen.dispatchEvent(new w.MouseEvent('mousemove',{clientX:w.innerWidth/2+180,clientY:w.innerHeight/2}));
     if(slot)rt.tryCast(slot);

@@ -5,7 +5,7 @@ import {bell,sweep,hit,renderLayers} from './synth.js';
 export const EVENT_GAP={
   coin:.12,ember:.32,levelup:.8,blessing:.4,elite:.6,boss:1,enrage:.8,
   portal:.8,raid:1,victory:1,defeat:1,start:.8,ui:.1,
-  danger:.65,exposed:.6,slowdown:.85
+  danger:.65,exposed:.6,slowdown:.85,'sari-keris-impact':.16
 };
 
 // Original one-shot cues for gameplay beats beyond the cast sounds.
@@ -24,6 +24,7 @@ export const EVENT_SOUNDS={
   start:[bell(659,.2,0,.18),bell(880,.35,.12,.2)],
   ui:[bell(1200,.06,0,.12),sweep(900,1400,.06,.02,.08)],
   danger:[hit(210,.09,0,.29),hit(295,.13,.085,.28),sweep(520,1900,.12,.065,.12)],
+  'sari-keris-impact':[hit(155,.12,0,.21),sweep(2450,610,.105,0,.14),bell(1900,.185,.013,.12)],
   slowdown:[sweep(1480,290,.22,0,.24),bell(346,.15,.105,.11)],
   exposed:[bell(680,.15,0,.21),bell(1110,.2,.085,.18)]
 };

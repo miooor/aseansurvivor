@@ -15,7 +15,10 @@ export class AtlasExploration {
   private images=new Map<AtlasRegion,HTMLImageElement>();
 
   constructor(private view:HTMLElement,private changed:()=>void,private signal:AbortSignal){
-    byId('atlasExplore').addEventListener('click',()=>this.select(atlasRegions.peninsula),{signal});
+    byId('atlasExplore').addEventListener('click',()=>{
+      (byId('atlasTools') as HTMLDetailsElement).open=false;
+      this.select(atlasRegions.peninsula);
+    },{signal});
     byId('atlasReturn').addEventListener('click',()=>this.exit(),{signal});
     byId('atlasPeninsula').addEventListener('click',()=>this.select(atlasRegions.peninsula),{signal});
     byId('atlasEastMalaysia').addEventListener('click',()=>this.select(atlasRegions.borneo),{signal});
@@ -93,7 +96,7 @@ export class AtlasExploration {
     for(const {element} of this.labels)element.remove();
     this.labels=[];
     this.changed();
-    if(focus)byId('atlasExplore').focus({preventScroll:true});
+    if(focus)byId('atlasToolsToggle').focus({preventScroll:true});
   }
 
   private clearGesture(){

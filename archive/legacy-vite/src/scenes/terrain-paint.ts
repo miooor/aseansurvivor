@@ -20,10 +20,6 @@ export const TERRAIN_LOOKS:Record<string,TerrainLook> = {
   selangor:{ground:['klang-grass','klang-laterite','klang-gravel'],path:'klang-laterite',paving:'klang-brick',shoulder:'klang-gravel'}
 };
 
-export const TERRAIN_TEXTURES=new Set(['ground-detail','harbour-timber',
-  ...Object.values(TERRAIN_LOOKS).flatMap(({ground,path,paving,shoulder})=>[...ground,path,paving,shoulder])
-]);
-
 // Preserve hard joints in the patterned swatches. Natural swatches have blended repeat seams.
 export const MIRRORED_TERRAIN=new Set([
   'ground-detail','harbour-timber','street-concrete','street-flagstone','melaka-brick','stone-paving','klang-brick'

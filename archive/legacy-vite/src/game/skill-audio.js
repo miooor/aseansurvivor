@@ -1,6 +1,7 @@
 import {ambientNote,melodyNote,moodBeat,stageProfile} from './ambient-audio.js';
 import {bell,sweep,hit,motor,renderLayers} from './synth.js';
 import {EVENT_SOUNDS,renderEvent,EVENT_GAP} from './event-audio.js';
+import {THOUSAND_PALMS_BEAT,THOUSAND_PALMS_BEATS} from './heroes/nadi.js';
 export const SKILL_SOUNDS={
   'ustaz-0':[bell(880,.16,0,.09)],
   'ustaz-1':[sweep(400,1600,.22),bell(1046,.4,.07),bell(1568,.3,.12,.12)],
@@ -16,7 +17,8 @@ export const SKILL_SOUNDS={
   'nok-tip':[bell(1175,.32,0,.34),bell(1780,.18,.008,.11)],
   'nok-1':[sweep(1100,180,.18),hit(180,.27,.07,.45)],
   'nok-2':[sweep(500,1800,.16),sweep(1700,250,.22,.12),hit(260,.2,.18,.35)],
-  'nok-3':[hit(320,.18,0,.22),bell(587,.45,.07,.16),hit(440,.17,.2,.18),bell(880,.7,.3,.13)],
+  'nok-3':[sweep(300,1550,.15),hit(240,.15,.035,.31)],
+  'nok-finisher':[sweep(260,1750,.23),hit(105,.44,.06,.48),bell(900,.24,.08,.2)],
   'nok-4':[sweep(180,1500,.42,0,.22),hit(65,.75,.55,.6),hit(150,.35,.55,.28),sweep(1500,75,.65,.55,.35),hit(90,.22,.72,.15)],
   'lan-0':[bell(740,.18,0,.09),sweep(1200,500,.12,0,.05)],
   'lan-1':[sweep(240,1300,.3,0,.24),bell(1175,.25,.08),bell(784,.3,.19,.12)],
@@ -27,7 +29,9 @@ export const SKILL_SOUNDS={
   'sari-1':[sweep(350,2400,.2),bell(1568,.3,.07,.16),hit(220,.2,.1,.25)],
   'sari-2':[sweep(1900,120,.27,0,.25),hit(130,.18,.02,.22),sweep(900,80,.2,.1,.14)],
   'sari-3':[bell(1760,.4,0,.2),bell(2349,.4,.035,.12),sweep(200,1000,.3,.06,.12)],
-  'sari-4':[sweep(250,2100,.4,0,.24),hit(80,.65,.2,.35),bell(440,1.4,.2,.22),bell(659,1.2,.25,.18),...[0,.13,.26,.39,.52].map((at,i)=>sweep(2600-i*260,250,.32,.35+at,.15))],
+  'sari-4':[hit(114,.28,0,.22),sweep(320,2300,.34,.035,.22),
+    ...[740,1047,1480,2093,2637].map((f,i)=>bell(f,.66-i*.055,.045+i*.055,.16-i*.017)),
+    sweep(2310,420,.21,.30,.14)],
   // Original tool-inspired synthesis: paper clicks, reel arcs, floats, shuttles,
   // invented resonator tones, workshop taps and courier returns; no samples.
   'asha-0':[bell(960,0.13,0,0.09),sweep(1920,320,0.1,0.02,.1)],
@@ -57,11 +61,12 @@ export const SKILL_SOUNDS={
   'keo-2':[bell(440,0.32,0,0.18),sweep(880,146,0.27,0.06,.1),hit(132,.22,.08,.16)],
   'keo-3':[bell(247,0.38,0,0.18),sweep(494,90,0.34,0.08,.1),hit(153,.22,.08,.16)],
   'keo-4':[bell(523,0.85,0,0.18),sweep(1046,174,0.65,0.1,.1),hit(174,.22,.08,.16)],
-  'nadi-0':[sweep(440,145,.10,0,.11),hit(114,.13,.025,.14)],
-  'nadi-1':Array.from({length:9},(_,i)=>hit(125+i*9,.065,.12*(i+1),.073)),
+  'nadi-0':[sweep(920,210,.21,0,.12),bell(587,.18,0,.08)],
+  'nadi-1':Array.from({length:THOUSAND_PALMS_BEATS},(_,i)=>hit(125+i*9,.065,THOUSAND_PALMS_BEAT*(i+1),.073)),
   'nadi-2':[sweep(470,85,.36,0,.24),sweep(1480,390,.24,.02,.12),hit(67,.25,.04,.18)],
   'nadi-3':[bell(784,.47,0,.12),bell(1175,.40,.04,.07)],
-  'nadi-4':[bell(330,.95,0,.18),bell(495,.82,.09,.14),bell(660,.75,.19,.13),bell(990,.62,.32,.08)],
+  'nadi-4':[sweep(180,1120,.40,0,.16),bell(330,1.2,.04,.19),bell(495,.95,.13,.14),
+    bell(660,.85,.24,.13),bell(990,.72,.40,.08)],
   'lia-0':[sweep(1500,420,.09,0,.10)],
   'lia-1':[sweep(1900,210,.24),hit(134,.10,.09,.13)],
   'lia-2':[sweep(105,1200,.09),sweep(1400,170,.16,.09),hit(150,.12,.1,.17)],

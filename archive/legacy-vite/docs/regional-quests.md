@@ -1,19 +1,23 @@
 # Regional quests
 
-Approach a local civilian and choose **Start encounter** in the encounter prompt. Gold marks the civilian. The green ground marker names the current action and destination. During a fight it follows the targeted ghost. Active quests take priority on the minimap. The map’s destination picker also lets you route to a discovered quest before starting it.
+Approach a local civilian and choose **Accept quest** in the encounter prompt. Gold marks the civilian. The green ground marker names the current action and destination. During a fight it follows the targeted ghost. Active quests take priority on the minimap. The map’s destination picker also lets you route to a discovered quest before starting it.
 
-| Stage | Where to start | What to do | Reward |
+Each optional quest helps a resident with a local problem, from finding a safe ferry step to launching a wau over the river. Walk within speaking distance to hear them. The dialogue box follows the speaker’s head, including on slopes and during escorts. **Next** advances a conversation and **Farewell** dismisses it. Two other residents appear per run from a cast of three for each stage. Replay with the same setup to meet the same pair.
+
+| Stage | Resident | What the player does | Reward |
 | --- | --- | --- | --- |
-| Johor | Traveller at the abandoned market | Defeat six captors, free the traveller, clear the bridge ambush and accompany them to Market bridge. | Weapon choice |
-| Melaka | Quay clerk at Dataran Bata Merah | Recover the manifest from ghosts at Old River Quay and file it at Stadthuys Steps. | Quay Seal, relic |
-| Kuala Lumpur | Hawker at Medan Selera | Deliver the first packets to Central Market Lane and supper to Monorail Depot. | Tiffin Carrier, charm |
-| Selangor | Harbour clerk at Textile Lane | Collect the ferry ledger, clear the loading court at Old Quay Warehouse and return the ledger. | Harbour Token, relic |
-| Perak | Assayer at Dredge Landing | Pan at Blue Tailings Pond, clear the assay bench at Tanjung Tualang Dredge and weigh the concentrate. | Assayer’s Mallet, weapon |
-| Pulau Pinang | Fisher at Chew Jetty Landing | Accompany the fisher to the winch, lower the gangway if raised, then cross together to Fishing Platform. | Jetty Rope Bracelet, charm |
-| Kedah | Irrigation keeper at Jelapang Granary | Read the gauge at Pintu Air and set the inlet at Irrigation Fields. | Padi Sheaf, charm |
-| Pahang | Nursery keeper at Pangkalan Nipah | Collect seedlings at Mangrove Nursery and plant them at Nipah Canopy Walk. | Nipah Leaf Braid, charm |
-| Terengganu | Boatbuilder at Duyong Boat Yard | Collect the roller at Cengal Working Shed, clear Duyong Outer Slipway and launch the boat. | Cengal Mallet, weapon |
-| Kelantan | Kite maker at Pasar Wau | Rig the wau at Wau Workshop and launch it using the reel at Padang Layang Lookout. | Wau Line Spool, relic |
+| Johor | Salmah at the abandoned market | Free her from six captors, clear the bridge ambush and reunite her with her daughter. | Weapon |
+| Johor | Din at the rice fields | Keep the lantern burning through three waves while the field workers cycle home. | Charm |
+| Johor | Ayu in the palm groves | Follow a bicycle rut and a torn leather strap to Briarback to reopen the road to her brother. | Relic |
+| Melaka | Mei, quay clerk | Recover the lamp at Old River Quay and light the steps for the circling boat. | Quay Seal |
+| Kuala Lumpur | Zul, hawker | Count supper orders at Central Market Lane, deliver the packets to the depot and signal with a tiffin. | Tiffin Carrier |
+| Selangor | Devi, harbour clerk | Collect the ferry tide log, clear Old Quay Warehouse and mark the last dry step at the landing. | Harbour Token |
+| Perak | Leong, assayer | Sound the tailings bank, clear the dredge exit and signal the crew from Ore Cart Siding. | Assayer’s Mallet |
+| Pulau Pinang | Siew, fisher | Accompany her to the winch, lower the gangway and reach her son on the Fishing Platform. | Jetty Rope Bracelet |
+| Kedah | Yah, irrigation keeper | Read the chalk at Pintu Air, turn the field inlet and mark the safe road at the watch post. | Padi Sheaf |
+| Pahang | Idris, nursery keeper | Collect white cloth, mark the true channel by the canopy walk and count returning boats at Reed Wharf. | Nipah Leaf Braid |
+| Terengganu | Maznah, boatbuilder | Fetch the roller, clear the slipway, launch the rescue hull and signal the dock crew. | Cengal Mallet |
+| Kelantan | Aziz, kite maker | Check the floodplain bank, rig the red wau and fly it from Padang Layang Lookout. | Wau Line Spool |
 
 Stay within 290 world units of a travelling companion. If you get ahead, **Regroup** points back to them. Return and they resume walking. At a handoff, use the encounter’s action button. The winch and wau reel have their own controls.
 
@@ -24,6 +28,8 @@ Completing a regional quest offers its named item alongside two ordinary items f
 Open the Docker development server at `/tests/regional-quests.html` and select **Run quest checks**. The harness starts a real campaign in every stage, stages player positions, and removes quest enemies through the runtime kill method. Escort movement, regrouping, quest transitions, winch operation, wau flight and reward selection use the live simulation and HTML controls.
 
 [Cross-stage progression report](evidence/regional-quests/progression.json)
+
+The November 20 captures below show the earlier quest itineraries.
 
 | Scene | Browser capture |
 | --- | --- |

@@ -22,15 +22,15 @@ const ready=setInterval(()=>{
 // Expected player itinerary, independently of the runtime's step definitions.
 const itineraries={
   johor:['rescue','weapon','Escort · Market bridge approach','Clear · Market bridge approach','Escort · Market bridge'],
-  melaka:['quayManifest','relic','Recover · Old River Quay','File · Stadthuys Steps'],
-  kl:['hawkerDelivery','charm','Deliver · Central Market Lane','Deliver · Monorail Depot'],
-  selangor:['harbourLedger','relic','Collect · Ferry Landing','Secure · Old Quay Warehouse','Return · Old Quay Warehouse'],
-  perak:['tinAssay','weapon','Pan · Blue Tailings Pond','Secure · Tanjung Tualang Dredge','Weigh · Tanjung Tualang Dredge'],
+  melaka:['quayManifest','relic','Recover · Old River Quay','Light · Stadthuys Steps'],
+  kl:['hawkerDelivery','charm','Count · Central Market Lane','Deliver · Monorail Depot','Signal · Monorail Depot'],
+  selangor:['harbourLedger','relic','Collect · Ferry Landing','Secure · Old Quay Warehouse','Mark · Ferry Landing'],
+  perak:['tinAssay','weapon','Sound · Blue Tailings Pond','Secure · Tanjung Tualang Dredge','Signal · Ore Cart Siding'],
   penang:['jettyEscort','charm','Escort · Chew Jetty winch','Lower · Chew Jetty winch','Escort · Fishing Platform'],
-  kedah:['paddyWater','charm','Read · Pintu Air','Set · Irrigation Fields'],
-  pahang:['nipahPlanting','charm','Collect · Mangrove Nursery','Plant · Nipah Canopy Walk'],
-  terengganu:['duyongLaunch','weapon','Collect · Cengal Working Shed','Clear · Duyong Outer Slipway','Launch · Duyong Outer Slipway'],
-  kelantan:['wauFlight','relic','Rig · Wau Workshop','Raise · Padang Layang Lookout']
+  kedah:['paddyWater','charm','Read · Pintu Air','Set · Irrigation Fields','Mark · Paddy Watch Post'],
+  pahang:['nipahPlanting','charm','Collect · Mangrove Nursery','Mark · Nipah Canopy Walk','Count · Reed Wharf'],
+  terengganu:['duyongLaunch','weapon','Collect · Cengal Working Shed','Clear · Duyong Outer Slipway','Launch · Duyong Outer Slipway','Signal · Estuary Dock'],
+  kelantan:['wauFlight','relic','Check · Floodplain Bank','Rig · Wau Workshop','Raise · Padang Layang Lookout']
 };
 const regionalRewards={
   melaka:'quaySeal',kl:'supperCarrier',selangor:'harbourToken',perak:'tinMallet',penang:'jettyKnot',
@@ -39,6 +39,7 @@ const regionalRewards={
 
 run.onclick=()=>{
   const rt=frame.contentWindow.__asean,doc=frame.contentDocument;
+  const touch=frame.contentWindow.matchMedia('(pointer: coarse)').matches;
   const checks=[];
   const check=(name,condition)=>{
     checks.push({name,pass:!!condition});
@@ -98,7 +99,20 @@ run.onclick=()=>{
         check(event.name+' previews the reward before activation',event.status==='available'&&
           !doc.getElementById('encounterPrompt').hidden&&doc.getElementById('eventReward').textContent.includes(event.slot));
       }
+      for(const resident of g.residents){
+        at(resident);step();rt.scene.drawTerrain();
+        if(touch){
+          check(resident.name+' waits for Talk',!doc.getElementById('npcTalk').hidden&&doc.getElementById('npcLine').hidden);
+          click('npcTalk');rt.scene.drawTerrain();
+        }
+        const bubble=doc.getElementById('npcDialogue'),box=bubble.getBoundingClientRect();
+        const head=rt.scene.terrain.actorHead(sprite(resident),resident.y);
+        check(stage.name+' places '+resident.name+'’s greeting above their head',!bubble.hidden&&
+          doc.getElementById('npcName').textContent===resident.name&&box.bottom<=head.y&&box.left<head.x&&box.right>head.x);
+      }
       at(e);step();
+      check(e.name+' caller speaks on approach',doc.getElementById('npcName').textContent===e.voice.name&&
+        !doc.getElementById('npcDialogue').hidden&&!doc.getElementById('npcLine').hidden);
       check(e.name+' presents a civilian and the correct quest prompt',sprite(e)?.key===(id==='rescue'?'traveller':'regional-workers')
         &&Math.floor(Number(sprite(e).frame.name)/3)===(stage.id==='selangor'?0:Math.max(0,index-1))
         &&!doc.getElementById('encounterPrompt').hidden&&doc.getElementById('eventName').textContent===e.name);

@@ -98,6 +98,16 @@ export class CampaignAtlas {
       this.dirty=true;
       if(this.exploration.region===atlasRegions.borneo && this.renderer && !this.borneoRequested)void this.loadBorneo();
     },signal);
+    const tools=byId('atlasTools') as HTMLDetailsElement;
+    const toolsToggle=byId('atlasToolsToggle');
+    document.addEventListener('pointerdown',event=>{
+      if(tools.open && event.target instanceof Node && !tools.contains(event.target))tools.open=false;
+    },{signal});
+    tools.addEventListener('keydown',event=>{
+      if(event.key==='Escape' && tools.open){
+        event.preventDefault();event.stopPropagation();tools.open=false;toolsToggle.focus();
+      }
+    },{signal});
     this.previous.addEventListener('click',()=>this.jump(this.index-1),{signal});
     this.next.addEventListener('click',()=>this.jump(this.index+1),{signal});
     this.tour.addEventListener('click',()=>{
@@ -109,6 +119,7 @@ export class CampaignAtlas {
       this.controls();this.dirty=true;
     },{signal});
     byId('atlasOverview').addEventListener('click',()=>{
+      tools.open=false;toolsToggle.focus({preventScroll:true});
       this.playing=false;this.pausedInFlight=false;this.overview=true;this.select(0,true);
     },{signal});
     for(const {element,id} of this.stageLabels)element.addEventListener('click',()=>{

@@ -5,7 +5,7 @@ export function installHunt(api,encounters){
   encounters.register('hunt',{
     start(event){event.track=0;track(event);},
     meter:event=>[event.track,3],
-    progress:event=>event.track<2?`Track ${event.track+1} of 2 · investigate the marked trail`:'Defeat Briarback · Thornbound Palm Stalker',
+    progress:event=>event.track<2?`Track ${event.track+1} of 2 · ${event.track===0?'inspect the bicycle rut':'inspect the torn leather strap'}`:'Defeat Briarback · Thornbound Palm Stalker',
     canInteract:event=>event.track<2,
     interactLabel:'Investigate track',
     interact(event){event.track++;if(event.track<2)track(event);else{Object.assign(event,api.safePoint(clearing.x,clearing.y,40));const enemy=encounters.spawn(event,'stalker',event.x,event.y,'Thornbound');enemy.name='Briarback';}},

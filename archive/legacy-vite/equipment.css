@@ -59,7 +59,7 @@
 .gear-sheet h4{margin:16px 0 6px}
 .gear-skill{padding:6px 0;border-bottom:1px solid #67756a55;font-size:13px}
 .gear-skill kbd{min-width:32px;text-align:center;border:1px solid #7c7157;color:#e4c995;background:#18211f;font:600 11px/1.6 var(--ui)}
-.gear-skill small{color:var(--muted-gear);margin-left:auto;white-space:nowrap}
+.gear-skill small{color:var(--muted-gear);margin-left:auto;text-align:right}
 .gear-footer{justify-content:space-between;border-bottom:0;border-top:1px solid #706348;padding-block:7px}
 .gear-footer>span{color:#bdc6ba;font-size:13px}.gear-footer button{border:1px solid #9b8864;background:#2e382f;color:var(--pale);padding:6px 16px}
 .gear-current{display:grid;gap:3px;width:100%;margin-top:auto;padding-top:8px;border-top:1px solid #75664d}

@@ -15,7 +15,7 @@ test('release paint opens on the caster’s selected row or hands off to the liv
     const g=battle(id);
     g.fx.push({kind:'spell',hero:id,slot,x:10,y:20,tx:60,ty:20,a:0,max:.4,life:.4});
     const [sprite]=draw(g);
-    if(['dani-1','dani-2','dani-3','dani-4','nok-1','lan-2','lia-4','nadi-1','nadi-2','nadi-3','nadi-4','keo-2','rempit-2','rempit-4','asha-2'].includes(id+'-'+slot)){
+    if(id==='nadi'||id==='sari'||['dani-1','dani-2','dani-3','dani-4','nok-1','nok-2','nok-3','lan-2','lia-4','keo-2','rempit-2','rempit-4','asha-2'].includes(id+'-'+slot)){
       assert.equal(sprite,undefined);
       continue;
     }
@@ -81,14 +81,10 @@ test('Captain "Pag Pag" Garcia skips a lid down the lane, serves the evolved rad
   assert.deepEqual(draw(g),[]);
 });
 
-test('the ward paints its statue and three guardians at their own feet',()=>{
+test('Buddha Lotus contacts give a larger palm flash at the foe',()=>{
   const g=battle('nadi');
-  const monks=[[20,70],[100,-40],[50,-70]].map(([x,y])=>({x,y,angle:0,swingUntil:0}));
-  g.roster.nadi={ward:{x:0,y:0,until:2,radius:170,monks}};
-  const stamps=draw(g,true);
-  assert.deepEqual(stamps.map(s=>[s.x,s.y,s.frame]),[[0,0,16],[20,70,17],[100,-40,17],[50,-70,17]]);
-  g.t=2;
-  assert.deepEqual(draw(g),[]);
+  g.fx=[{hero:'nadi',slot:4,kind:'impact',x:20,y:38,footY:50,max:.24,life:.12}];
+  assert.deepEqual(draw(g).map(s=>[s.x,s.y,s.frame,s.width,s.lift]),[[20,50,2,72,12]]);
 });
 
 test('duration cues follow orbiters, fields, and the actual dash endpoint',()=>{
@@ -112,8 +108,8 @@ test('flying knee uses its dedicated sprite and remote casts paint their landing
 });
 
 test('paint advances through the authored cells, holds during pause, and expires on simulation time',()=>{
-  const g=battle('sari');
-  const cast={hero:'sari',kind:'spell',slot:1,x:0,y:0,a:0,life:.4,max:.4};
+  const g=battle('asha');
+  const cast={hero:'asha',kind:'spell',slot:1,x:0,y:0,a:0,life:.4,max:.4};
   g.fx=[cast];
   for(const [life,expected] of [[.4,4],[.28,5],[.16,6],[.04,7]]){
     cast.life=life;
@@ -148,7 +144,7 @@ test('split casts show their live carriers without an extra group at the caster'
 });
 
 test('a directed punch or fan leaves the caster as one continuous gesture',()=>{
-  for(const [hero,slot] of [['ustaz',1],['nok',0],['sari',1],['mira',0],['keo',1]]){
+  for(const [hero,slot] of [['ustaz',1],['nok',0],['mira',0],['keo',1]]){
     const g=battle(hero);
     g.fx=[{kind:'spell',hero,slot,x:g.p.x,y:g.p.y,a:0,max:.4,life:.22}];
     const marks=draw(g);
@@ -165,6 +161,42 @@ test('Hand of Buddha paints the travelling front at its live position and width'
     assert.deepEqual([wave.x,wave.y,wave.originX,wave.height,wave.ground],[112,50,1,140,true]);
     assert.equal(palm.x,wave.x);
   }
+});
+
+test('Hand of Buddha carries converted palms along both sides of the wave',()=>{
+  const g=battle('nadi');
+  g.roster.nadi={waves:[{x:40,y:50,ax:1,ay:0,width:180,distance:120,empowered:true,palms:77}]};
+  const [front,center,left,right]=draw(g,true);
+  assert.equal(front.width,58);
+  assert.equal(front.height,180);
+  assert.equal(center.x,160);
+  assert.equal(left.x,right.x);
+  assert.ok(left.y<50&&right.y>50);
+});
+
+test('Buddha Palm paints the live projectile at range',()=>{
+  const g=battle('nadi');
+  const palm={kind:'buddha-palm',x:40,y:-140,vx:50,vy:-500,r:12};
+  g.projs=[palm,{kind:'nur',x:0,y:0}];
+  for(const reduced of [false,true]){
+    assert.deepEqual(draw(g,reduced).map(s=>[s.frame,s.x,s.y]),[[0,40,-140]]);
+  }
+  g.projs=[];
+  assert.deepEqual(draw(g),[]);
+});
+
+test('Still Palm paints its full contact ring around Nadi, including in reduced motion',()=>{
+  const g=battle('nadi');
+  g.roster.nadi={guard:{start:0,until:1.5,perfectUntil:.4,spent:true}};
+  const normal=draw(g),quiet=draw(g,true);
+  assert.equal(normal.length,8);
+  assert.equal(quiet.length,8);
+  assert.ok([...normal,...quiet].every(s=>Math.abs(Math.hypot(s.x-g.p.x,s.y-g.p.y)-95)<1e-8));
+  g.t+=.25;
+  assert.notDeepEqual(draw(g).map(s=>s.x),normal.map(s=>s.x));
+  assert.deepEqual(draw(g,true).map(s=>s.x),quiet.map(s=>s.x));
+  g.t=1.5;
+  assert.deepEqual(draw(g),[]);
 });
 
 test('Skyfall paint travels with Nok above the floor warning until landing',()=>{
@@ -221,6 +253,16 @@ test('small shots have a readable silhouette above the floor in either motion mo
       assert.deepEqual([shot.x,shot.y,shot.angle],[80,12,-Math.PI/2]);
     }
   }
+});
+
+test('Sari Tempest casts and hits bypass the painted effect sheet in both motion modes',()=>{
+  const g=battle('sari');
+  g.fx=[
+    {kind:'spell',hero:'sari',skill:'sari-4',slot:4,x:0,y:0,max:1,life:.8},
+    {kind:'sari-keris-impact',slot:4,x:170,y:40,r:54,max:.32,life:.24},
+  ];
+  g.sea={kerisFlight:{age:.2,duration:8,blades:[]}};
+  for(const reduced of [false,true])assert.deepEqual(draw(g,reduced),[]);
 });
 
 test('hot exhaust and boost share the displayed muffler when aim and steering disagree',()=>{

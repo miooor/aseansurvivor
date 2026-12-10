@@ -1,6 +1,7 @@
 import {MIRA_BASIC_HALF_ANGLE,MIRA_BASIC_REACH} from '../game/heroes/mira.js';
 import type {Effect,Point,RunState} from '../game/runtime.js';
 import type {Knot,SpellRibbons} from './SpellRibbons';
+import {isNokWave} from '../content/skill-visuals.js';
 
 type Light=Pick<SpellRibbons,'glow'|'strip'>;
 type Palette=readonly [colour:number,highlight:number];
@@ -85,6 +86,7 @@ function contact(light:Light,f:Effect,phase:number,alpha:number,ink:Palette){
 
 function release(light:Light,f:Effect,reduced:boolean,ink:Palette){
   if(f.hero==='rempit'&&(f.slot===1||f.slot===2||f.slot===4))return;
+  if(f.hero==='nok'&&(f.slot===2||f.slot===3))return;
   // Skyfall's shockwave starts at touchdown, after its .45 second leap.
   const age=f.max-f.life-(f.skill==='nok-4'?.45:0);
   const duration=Math.min(f.max,(f.skill==='ustaz-1'||f.slot===4)?.62:f.slot===0?.18:.38);
@@ -93,7 +95,7 @@ function release(light:Light,f:Effect,reduced:boolean,ink:Palette){
   const heading=f.a??0,ultimate=f.slot===4;
   // Targeted casts gather at their destination. Delayed and split ultimates
   // already carry their warning at each live target until contact.
-  if(f.hero==='nadi'||f.hero==='dani'&&f.slot!==0||f.skill==='keo-4'||(f.skill==='vanna-3'||f.skill==='vanna-4'))return;
+  if(f.hero==='nadi'||f.hero==='sari'||f.hero==='dani'&&f.slot!==0||f.skill==='keo-4'||(f.skill==='vanna-3'||f.skill==='vanna-4'))return;
   if(f.skill==='nok-4'){
     crest(light,f,f.r??180,phase,alpha,ink);
     return;
@@ -124,7 +126,7 @@ function release(light:Light,f:Effect,reduced:boolean,ink:Palette){
     return;
   }
   // The light edge sweeps through the same sector as the painted hand or blade.
-  if(f.skill==='nok-0'||f.skill==='nok-1'||f.skill==='mira-0'||f.skill==='sari-1'||f.skill==='keo-1'){
+  if(f.skill==='nok-0'||f.skill==='nok-1'||f.skill==='mira-0'||f.skill==='keo-1'){
     const radius=f.range??(f.skill==='keo-1'?240:MIRA_BASIC_REACH);
     const half=f.half??(f.skill==='nok-0'?.85:MIRA_BASIC_HALF_ANGLE);
     const edge:Knot[]=[];
@@ -158,7 +160,8 @@ export function drawSkillLight(light:Light,g:RunState,reduced:boolean){
   if(!ink)return;
   const phase=reduced?0:g.t*9;
   for(const q of g.projs){
-    if(q.kind==='gold-bar'||'origin' in q&&q.origin==='item')continue;
+    if(q.kind==='gold-bar'||'origin' in q&&q.origin==='item'||g.hero.id==='nok'&&isNokWave(q))continue;
+    if(g.hero.id==='sari'&&q.kind==='kris')continue;
     const speed=Math.hypot(q.vx,q.vy);
     if(speed<1)continue;
     const height=q.kind==='dragon'?60:Math.max(36,q.r*2.5);
@@ -170,7 +173,7 @@ export function drawSkillLight(light:Light,g:RunState,reduced:boolean){
     const alpha=remaining*(reduced?.5:1);
     if(f.kind==='spell')release(light,f,reduced,ink);
     else if(f.kind==='impact')contact(light,f,travel,alpha,ink);
-    else if(f.kind==='ring')crest(light,f,f.r??30,travel,alpha,ink);
+    else if(f.kind==='ring'&&g.hero.id!=='sari')crest(light,f,f.r??30,travel,alpha,ink);
   }
   if(g.orbit){
     const {ang,n,rad,holy}=g.orbit;
@@ -189,6 +192,7 @@ export function drawSkillLight(light:Light,g:RunState,reduced:boolean){
     crest(light,next,180,beat,.32+.46*beat,ink);
   }
   for(const strike of g.sea?.strikes??[]){
+    if(g.hero.id==='sari'&&strike.kind==='feather')continue;
     const fall=reduced?.45:clamp(strike.t/strike.t0);
     const h=fall*126+12;
     const lean=strike.kind==='feather'?24:8;

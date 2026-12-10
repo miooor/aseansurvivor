@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="atlas-exploration.css">
 <link rel="stylesheet" href="upgrade-shop.css">
 <link rel="stylesheet" href="equipment.css">
+<link rel="stylesheet" href="postcards.css">
 
 </head>
 <body>
@@ -25,6 +26,7 @@
   <div id="playerHealth" aria-hidden="true" hidden><div></div><span id="shrineBuff" hidden></span></div>
   <div id="objectiveGps" hidden><span class="gps-pointer" aria-hidden="true">➤</span><strong id="gpsVerb"></strong></div>
   <div id="fieldHud">
+<button type="button" id="questToggle" aria-controls="questPrompts" aria-expanded="false">Quest</button>
 <div id="questPrompts">
 <section id="encounterPrompt" hidden aria-label="Optional encounter">
   <header class="quest-heading"><span id="eventArt" aria-hidden="true"></span><div><small id="eventState"></small><strong id="eventName"></strong></div></header>
@@ -58,9 +60,12 @@
       <span id="hpValue">150 / 150 HP</span>
     </div>
     <div id="signature">
-      <div class="signature-label"><strong id="signatureName">Sanctuary</strong><span id="signatureValue">0 / 4</span></div>
-      <div id="signatureMeter" role="progressbar" aria-labelledby="signatureName" aria-describedby="signatureHint" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0"><div id="signatureFill"></div></div>
-      <span id="signatureHint">Basic attacks gather light</span>
+      <span id="signatureIcon" class="signature-art" aria-hidden="true"></span>
+      <div>
+        <div class="signature-label"><strong id="signatureName">Sanctuary</strong><span id="signatureValue">0 / 4</span></div>
+        <div id="signatureMeter" role="progressbar" aria-labelledby="signatureName" aria-describedby="signatureHint" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0"><div id="signatureFill"></div></div>
+        <span id="signatureHint">Basic attacks gather light</span>
+      </div>
     </div>
   </section>
   </div>
@@ -73,6 +78,7 @@
   <div id="bossbar" hidden><div class="name"><span id="bossName"></span><span id="bossWard" hidden>Ward active</span></div><div id="bosstrack"><div id="bossfill"></div></div></div>
   <div id="banner" role="status"></div>
   <section id="npcDialogue" class="landmark-prompt" hidden aria-labelledby="npcName">
+    <button id="npcTalk" type="button" hidden><span>Talk</span></button>
     <strong id="npcName"></strong>
     <p id="npcLine" aria-live="polite"></p>
     <button id="npcNext" type="button">Next ▸</button>
@@ -97,11 +103,13 @@
     <header class="atlas-header">
       <h1 class="game-brand"><i aria-hidden="true">✥</i> ASEAN <b>Survivor</b></h1>
       <div class="menu-tools">
-        <button id="openPatchNotes" type="button" aria-haspopup="dialog" aria-controls="patchNotes">Patch notes<span id="lastUpdated"></span></button>
-        <button id="openUpgradeShop" type="button" aria-haspopup="dialog"><span>Upgrades</span><span class="menu-coins"><i class="shop-coin" aria-hidden="true"></i> <b id="coinsMenu">0</b><span class="lineup-sr"> coins</span></span></button>
+        <button id="openUpgradeShop" type="button" aria-haspopup="dialog"><span>Permanent upgrades</span><span class="menu-coins"><i class="shop-coin" aria-hidden="true"></i> <b id="coinsMenu">0</b><span class="lineup-sr"> coins</span></span></button>
         <details class="menu-settings">
           <summary><span aria-hidden="true">☰</span> Menu</summary>
           <div class="menu-settings-panel">
+            <button id="allRandom" type="button" aria-pressed="false" title="All random: every stage you enter uses a random survivor you own">Random survivor</button>
+            <button id="openAlbum" type="button" aria-haspopup="dialog">Postcard journal</button>
+            <button id="openPatchNotes" type="button" aria-haspopup="dialog" aria-controls="patchNotes">Patch notes<span id="lastUpdated"></span></button>
             <button id="helpButton" type="button">Field guide</button>
             <p class="menu-label">Settings</p>
             <div class="sound-controls"><button type="button" data-sound-mute aria-label="Mute sound effects" aria-pressed="false">Sound on</button><label>Effects volume <input data-sound-volume type="range" min="0" max="100" value="60"></label></div>
@@ -114,14 +122,12 @@
       <section class="atlas-panel" aria-labelledby="atlasHeading">
         <div id="atlasView"><div id="atlasLabels"></div></div>
         <div class="atlas-map-heading">
-          <p class="menu-label">Expedition atlas</p><h2 id="atlasHeading">Malaysia</h2>
+          <h2 id="atlasHeading">Malaysia</h2>
           <div class="campaign-routes" role="group" aria-label="Campaign route">
             <button type="button" id="route-west" aria-pressed="true">West Coast</button>
             <button type="button" id="route-east" aria-pressed="false">East Coast</button>
           </div>
         </div>
-        <button class="compass-rose" id="atlasOverview" aria-label="Show the whole route"><span aria-hidden="true">N<i></i></span>Overview</button>
-        <button type="button" id="atlasExplore" class="terrain-entry">Explore terrain</button>
         <div class="terrain-regions" role="group" aria-label="Terrain region">
           <button type="button" id="atlasPeninsula">Peninsular Malaysia</button>
           <button type="button" id="atlasEastMalaysia">East Malaysia</button>
@@ -133,65 +139,94 @@
             <button type="button" id="atlasZoomIn" aria-label="Zoom in">+</button>
           </div>
         </div>
-        <div class="atlas-dock">
-          <div class="atlas-readout" aria-live="polite" aria-atomic="true">
-            <div class="menu-label"><span id="atlasCount">01 / 16</span> &ensp;·&ensp; <span id="atlasState">Playable chapter</span></div>
-            <h3 id="atlasPlace">Johor</h3><span id="atlasCountry">Malaysia</span>
+        <details class="atlas-tools" id="atlasTools">
+          <summary id="atlasToolsToggle">Map tools</summary>
+          <div class="atlas-tools-panel">
+            <div class="atlas-readout" aria-live="polite" aria-atomic="true">
+              <div class="menu-label"><span id="atlasCount">01 / 16</span> &ensp;·&ensp; <span id="atlasState">Playable chapter</span></div>
+              <h3 id="atlasPlace">Johor</h3><span id="atlasCountry">Malaysia</span>
+            </div>
+            <div class="atlas-controls" role="group" aria-label="Explore the expedition route">
+              <button id="atlasPrevious" aria-label="Previous route stop" disabled>‹</button>
+              <button id="atlasTour" aria-pressed="false">Tour route</button>
+              <button id="atlasNext" aria-label="Next route stop">›</button>
+            </div>
+            <div class="atlas-views">
+              <button type="button" id="atlasOverview">Whole route</button>
+              <button type="button" id="atlasExplore">Explore terrain</button>
+            </div>
           </div>
-          <div class="atlas-controls" role="group" aria-label="Explore the expedition route">
-            <button id="atlasPrevious" aria-label="Previous route stop" disabled>‹</button>
-            <button id="atlasTour" aria-pressed="false">Tour route</button>
-            <button id="atlasNext" aria-label="Next route stop">›</button>
-          </div>
-        </div>
+        </details>
       </section>
       <div class="mission-desk">
         <section class="mission-sheet" aria-labelledby="stageTitle">
-          <div class="mission-actions">
-            <p class="menu-label" id="stageChapter">Mission 01 / Malaysia</p>
-            <button type="button" id="continueExpedition" disabled>Continue expedition</button>
+          <div class="stage-cover">
+            <p class="menu-label"><span id="stageChapter">Mission 01 / Malaysia</span> <span class="veteran-badge">Veteran</span></p>
+            <h2 id="stageTitle" tabindex="-1">Johor</h2>
+            <button class="phone-action" id="changeStage" type="button">Change stage</button>
           </div>
-          <h2 id="stageTitle" tabindex="-1">Johor</h2>
-          <button class="phone-action" id="changeStage" type="button">Change stage</button>
-          <p id="stageInfo"></p>
-          <div class="mission-facts"><span>Boss <b id="stageBoss">Raja Toyol</b></span><span>Arrival <b id="stageDuration">3 minutes</b></span><span>Local spirit <b id="stageGuardian">Palm Stalker</b></span></div>
-          <div class="mission-destinations"><h3 class="menu-label">Optional destinations</h3><ul id="stageDestinations"></ul></div>
-          <label class="veteran-option" for="veteranChallenge">
-            <input type="checkbox" id="veteranChallenge" aria-labelledby="veteranTitle" aria-describedby="veteranDescription">
-            <span><b id="veteranTitle">Veteran challenge</b><small id="veteranDescription"></small></span>
-            <span id="veteranMedal" hidden>◆ Medal earned</span>
-          </label>
+          <details class="lobby-details" id="missionBrief">
+            <summary>Mission briefing</summary>
+            <div class="brief-body">
+              <p id="stageInfo"></p>
+              <div class="mission-facts"><span>Boss <b id="stageBoss">Raja Toyol</b></span><span>Arrival <b id="stageDuration">3 minutes</b></span><span>Rift creature <b id="stageGuardian">Palm Stalker</b></span></div>
+              <div class="mission-destinations"><h3 class="menu-label">Optional destinations</h3><ul id="stageDestinations"></ul></div>
+              <label class="veteran-option" for="veteranChallenge">
+                <input type="checkbox" id="veteranChallenge" aria-labelledby="veteranTitle" aria-describedby="veteranDescription">
+                <span><b id="veteranTitle">Veteran challenge</b><small id="veteranDescription"></small></span>
+                <span id="veteranMedal" hidden>◆ Medal earned</span>
+              </label>
+              <button type="button" id="continueExpedition" disabled>Continue expedition</button>
+            </div>
+          </details>
         </section>
         <section class="survivor-sheet" aria-label="Choose your survivor">
           <div class="survivor-picker">
             <i id="summaryPortrait" aria-hidden="true"></i>
-            <h2 class="lineup-heading">Choose a survivor</h2>
+            <h2 class="lineup-heading">Survivor</h2>
             <button type="button" id="heroPreviewToggle" aria-label="Pause skill preview" title="Pause skill preview" hidden><span aria-hidden="true">Ⅱ</span></button>
             <div id="heroWheel" role="group" aria-label="Survivor lineup" aria-describedby="heroWheelHelp">
               <div id="heroes"></div>
             </div>
             <div class="wheel-controls">
-              <button id="heroPrevious" aria-label="Previous survivor" aria-keyshortcuts="A">⬅</button>
+              <button id="heroPrevious" aria-label="Previous survivor" aria-keyshortcuts="A">‹</button>
               <h3 id="selectedHeroName" aria-live="polite" aria-atomic="true">Ustaz Fadli</h3>
-              <button id="heroNext" aria-label="Next survivor" aria-keyshortcuts="D">➡</button>
+              <button id="heroNext" aria-label="Next survivor" aria-keyshortcuts="D">›</button>
             </div>
-            <p id="heroTitle"></p>
-            <p class="lineup-stats"><span id="selectedHeroRole"></span><span id="selectedHeroHp"></span></p>
             <button class="phone-action" id="changeSurvivor" type="button">Change survivor</button>
             <button id="unlockHero" hidden></button>
           </div>
           <p id="heroWheelHelp" class="lineup-sr">Press A, D or the arrow keys to choose a survivor. You can also swipe, scroll or tap a survivor.</p>
-          <div id="heroSkills" role="group" aria-label="Skill details"></div>
-          <p id="menuSkillDescription" hidden></p>
-          <p id="heroTrait"></p>
+          <details class="lobby-details" id="survivorAbilities">
+            <summary>Survivor abilities</summary>
+            <p id="heroTitle"></p>
+            <p class="lineup-stats"><span id="selectedHeroRole"></span><span id="selectedHeroHp"></span></p>
+            <div id="heroSkills" role="group" aria-label="Skill details"></div>
+            <div id="menuSkillDescription" hidden>
+              <p id="menuSkillEffect"></p>
+              <p id="menuSkillEvolution" hidden></p>
+              <details id="menuSkillPaths" hidden><summary>Compare paths from level 3</summary><dl></dl></details>
+            </div>
+            <p id="heroTrait"><span id="heroTraitIcon" class="signature-art" aria-hidden="true"></span><span id="heroTraitText"></span></p>
+            <button id="practiceStart" type="button" title="Practice signature" disabled>Practice signature</button>
+          </details>
         </section>
-        <footer class="mission-launch"><button id="practiceStart" type="button" title="Practice signature" disabled>Practice</button><button id="allRandom" type="button" aria-pressed="false" title="All random: every stage you enter uses a random survivor you own">Random</button><button class="btn" id="start" aria-keyshortcuts="Space">Enter Johor</button></footer>
+        <footer class="mission-launch"><button class="btn" id="start" aria-keyshortcuts="Space">Enter Johor</button></footer>
       </div>
     </div>
   </div>
   <dialog id="patchNotes" aria-labelledby="patchTitle">
     <header><h2 id="patchTitle">Patch notes</h2><form method="dialog"><button autofocus>Close</button></form></header>
     <ol tabindex="0" aria-label="Patch history">
+      <li><time datetime="2026-11-22T16:20+08:00">22 Nov 2026 · 16:20 MYT</time>
+        <h3>Survivor art, smoother movement and travel postcards</h3>
+        <ul>
+          <li>All 12 survivors have refreshed sprites and eight movement poses in every direction. Kama shifts his weight as he rides, and basic attacks keep your stride and travel direction.</li>
+          <li>Painted skill and signature icons appear in the lineup and combat HUD. The lineup also shows a new icon for each basic attack.</li>
+          <li>Start in Johor and travel either coast. Each stage’s first clear adds an illustrated postcard to your journal.</li>
+          <li>Meet the people who work along the route in regional quests. Revisit what you learn about food, places and crafts under Field notes in the Pause menu.</li>
+        </ul>
+      </li>
       <li><time datetime="2026-11-21T13:46+08:00">21 Nov 2026 · 13:46 MYT</time>
         <h3>Vanna’s silk familiar and regional rare enemies</h3>
         <ul>
@@ -206,7 +241,7 @@
           <li>Auntie Karen has a new look from the survivor wheel to the battlefield. Mark ghosts with Tissue Packet Chope, charge them with a voucher hit, then use Cash Out to collect.</li>
           <li>Captain “Pag Pag” Garcia banks portions for a healing boilover. The Gold Sultan can keep moving as his flamethrower spins once around him. Move to steer his gold bars. Gold Dust boosts damage and basic firing speed. Make It Rain automatically targets nearby enemies.</li>
           <li>Lia leaves smoke behind when she uses Shadowstep. Blade Wheel reveals her, and Midnight Hunt chains blink strikes.</li>
-          <li>Kama can ignite his exhaust trail. Nok can land Turning Elbow after a flying knee to ready another knee. Fadli’s Sanctuary and Seruan have new light effects.</li>
+          <li>Kama can ignite his exhaust trail. Nok can press F three times to launch alternating knee crescents, with bonus damage on the third. Fadli’s Sanctuary and Seruan have new light effects.</li>
           <li>Basic attack upgrades now add Pierce, Chain, Fork and Return as you rank up. Projectile trails and ground effects show where attacks travel and hit.</li>
           <li>Walk over a shrine for a 12-second blessing. In Klang, look for the Old Quay Warehouse and dodge the Mooring Wraith’s staggered bolts.</li>
           <li>Preview casts on the survivor wheel. The lobby fits phone screens more closely, and each stage has its own musical motif alongside new event sounds.</li>
@@ -297,7 +332,7 @@
 
 <dialog id="upgradeShop" aria-labelledby="shopTitle">
   <div class="shop-heading">
-    <h2 id="shopTitle">Survivor upgrades</h2>
+    <h2 id="shopTitle">Permanent upgrades</h2>
     <div class="shop-tools">
       <span class="shop-wallet"><i class="shop-coin" aria-hidden="true"></i><b id="shopCoins">0</b> coins</span>
       <form method="dialog"><button id="shopBack" type="submit">Back</button></form>
@@ -308,7 +343,8 @@
     <div>
       <label for="shopHero">Survivor</label>
       <select id="shopHero" autofocus></select>
-      <p>Permanent upgrades apply when this survivor starts a run.</p>
+      <p>Coins are shared. Each survivor keeps their own bonuses for future runs.</p>
+      <p id="shopAvailability"></p>
     </div>
   </div>
   <div id="shopGrid"></div>
@@ -328,30 +364,43 @@
     <dt>Choose an upgrade</dt><dd><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dd>
     <dt>Pause</dt><dd><kbd>Esc</kbd> / <kbd>P</kbd></dd>
   </dl>
-  <p class="controls-tip">Pin an evolution in the blessing picker. Reach skill rank 5 and collect its passive, then claim the evolution as a blessing. A Fusion Orb grants a free evolution.</p>
+  <p class="controls-tip">Spend coins on permanent bonuses in the lobby. Blessings, skill ranks, and gear last for the current run.</p>
+  <p class="controls-tip">Track an evolution in the blessing picker. Reach skill rank 5 and collect its passive, then claim the evolution as a blessing. A Fusion Orb grants a free evolution.</p>
   <p class="controls-tip">Auto-cast cycles Q+E, Q+F, E+F, all, or off. Linked abilities fire together to trigger combos.</p>
-  <p class="controls-tip">On touchscreens, drag on the left side to move. Tap the skill buttons on the right to cast, and the pause button at the top to take a break.</p>
+  <p class="controls-tip">On touchscreens, drag on the left to move and tap the skill buttons to cast. Open Pause to switch to left-handed controls or choose an auto-cast mode.</p>
   <p class="controls-tip">Atlas relief uses Mapzen terrain from NOAA and USGS. Country outlines come from Natural Earth.</p>
   <form method="dialog" class="row"><button class="btn" id="closeControls">Ready to survive</button></form>
 </dialog>
 
-<div class="ov" id="levelup" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" hidden>
+<div class="ov" id="levelup" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" aria-describedby="blessingScope" hidden>
   <div class="card">
-    <p class="eyebrow">Level up</p><h2 id="upgradeTitle">Choose your blessing</h2>
-    <p class="blessing-hint">Choose a card or press its number.</p>
+    <header class="blessing-heading">
+      <div><p class="eyebrow" id="blessingLevel">Level up</p><h2 id="upgradeTitle">Choose your blessing</h2></div>
+      <div class="blessing-modes" role="group" aria-label="Blessing details">
+        <button type="button" id="simpleView" aria-pressed="true">Simple</button>
+        <button type="button" id="advancedView" aria-pressed="false">Advanced</button>
+      </div>
+    </header>
+    <p id="blessingScope">Lasts this run</p>
+    <p class="blessing-hint" hidden></p>
+    <div class="ups" id="ups"></div>
     <div id="recipeTracker">
-      <label for="recipePin">Pin a recipe</label>
-      <select id="recipePin"></select>
+      <div><label for="recipePin">Track an evolution</label>
+        <p id="evolutionHelp">Reach skill rank 5 and collect its passive to unlock an evolved skill. Pick a goal to highlight matching blessings.</p></div>
+      <select id="recipePin" aria-describedby="evolutionHelp recipeProgress"></select>
       <span id="recipeProgress" role="status"></span>
     </div>
-    <div class="ups" id="ups"></div>
   </div>
 </div>
 
 <div class="ov" id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
   <div class="card" style="max-width:520px">
     <p class="eyebrow">A moment of stillness</p><h2 id="pauseTitle">The night can wait</h2>
-    <div class="sound-controls"><button type="button" data-sound-mute aria-label="Mute sound effects" aria-pressed="false">Sound on</button><label>Effects volume <input data-sound-volume type="range" min="0" max="100" value="60" aria-label="Effects volume"></label></div><div class="stats" id="pstats"></div>
+    <div class="sound-controls"><button type="button" data-sound-mute aria-label="Mute sound effects" aria-pressed="false">Sound on</button><label>Effects volume <input data-sound-volume type="range" min="0" max="100" value="60" aria-label="Effects volume"></label></div><details id="fieldNotesPanel" hidden><summary>Field notes</summary><ul id="fieldNotes"></ul></details><div class="stats" id="pstats"></div>
+    <div class="pause-controls">
+      <label id="pauseAutoModeField">Auto-cast <select id="pauseAutoMode"></select></label>
+      <label>Touch layout <select id="touchLayout"><option value="right">Right-handed</option><option value="left">Left-handed</option></select></label>
+    </div>
     <p class="sub" id="endRunHelp" hidden>End your run to save collected coins. Defeat the stage boss to clear the stage.</p>
     <div class="row"><button class="btn" id="resume">Resume</button><button class="btn alt" id="pauseGear">Gear</button><button class="btn alt" id="pauseEndRun" type="button" aria-describedby="endRunHelp" hidden>End run</button><button class="btn alt" id="quit">Quit to menu</button></div>
   </div>
@@ -360,6 +409,7 @@
 <div class="ov" id="bossChoice" role="dialog" aria-modal="true" aria-labelledby="bossChoiceTitle" hidden>
   <div class="card" style="max-width:520px">
     <p class="eyebrow">The boss has fallen</p><h2 id="bossChoiceTitle">Stage cleared</h2>
+    <p id="bossClearPlace"></p>
     <p class="sub">Claim your victory now, or keep fighting in hard mode. Your clear is kept either way.</p>
     <div class="row"><button class="btn" id="hardModeGo" type="button">Continue in hard mode</button><button class="btn alt" id="claimVictory" type="button">Claim victory</button></div>
   </div>
@@ -367,8 +417,14 @@
 
 <div class="ov" id="end" role="dialog" aria-modal="true" aria-labelledby="endt" hidden>
   <div class="card" style="max-width:620px">
-    <p class="eyebrow">Your story continues</p><h2 id="endt" tabindex="-1">Gate sealed</h2>
+    <p class="eyebrow">Your story continues</p><h2 id="endt" tabindex="-1">Stage clear</h2>
     <p class="sub" id="ends"></p>
+    <p id="resultArtStatus" role="status" hidden></p>
+    <section id="postcardReward" aria-labelledby="newPostcardTitle" hidden><h3 id="newPostcardTitle">New postcard</h3><div id="rewardCard"></div></section>
+    <section id="routeChoices" hidden><h3>Where next?</h3><div class="row">
+      <button class="btn" id="next" hidden></button><button class="btn alt" id="alternateRoute" hidden></button>
+      <button class="btn alt" id="resultAlbum" aria-haspopup="dialog">Open journal</button>
+    </div></section>
     <div class="stats" id="estats"></div>
     <section id="runRecap" aria-labelledby="runRecapTitle">
       <h3 id="runRecapTitle">Run recap</h3>
@@ -377,11 +433,18 @@
       <details id="recapSources" hidden><summary id="recapSource"></summary><dl id="recapSourceMetrics"></dl></details>
       <p id="recapSetup"></p>
     </section>
-    <div class="row"><button class="btn" id="next" hidden>Next stage</button><button class="btn" id="again">Play again</button><button class="btn alt" id="replaySetup" aria-describedby="recapSetup">Replay setup</button><button class="btn alt" id="endShop" disabled>Upgrades</button><button class="btn alt" id="tomenu">Choose hero</button></div>
+    <div class="row"><button class="btn" id="again">Play again</button><button class="btn alt" id="replaySetup" aria-describedby="recapSetup">Replay setup</button><button class="btn alt" id="endShop" aria-haspopup="dialog" aria-describedby="endShopHint" disabled>Permanent upgrades</button><button class="btn alt" id="tomenu">Choose hero</button></div>
     <p id="endShopHint" role="status"></p>
   </div>
 </div>
 
+<dialog id="postcardAlbum" aria-labelledby="albumTitle">
+  <header><div><p class="album-label">Malaysia · Travel collection</p><h2 id="albumTitle">Postcard journal</h2></div><button id="closeAlbum" autofocus type="button">Close</button></header>
+  <p id="albumCount" role="status"></p>
+  <div id="albumDetail" hidden></div>
+  <div id="albumGrid" aria-label="Malaysian postcards"></div>
+  <details id="journalDiscoveries"><summary>Field notes</summary><p id="journalEmpty">Visit food stalls and landmarks to record discoveries here.</p><ul id="journalNotes"></ul></details>
+</dialog>
 <script type="module" src="/src/main.ts"></script>
 
 

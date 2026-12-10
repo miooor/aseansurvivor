@@ -37,10 +37,11 @@ export function installLia(api){
       {key:'F',name:'Blade Wheel',baseDamage:42,desc:'Spin with a five-pointed blade inspired by Timor-Leste’s flag. Hit nearby foes and halve their speed for 2 seconds. Attacking reveals you.',up:'+25% damage and shorter cooldown.',cd:8},
       {key:'R',name:'Midnight Hunt',baseDamage:34,damageLabel:'Base strike',desc:'Blink between nearby foes for three strikes, returning to a lone foe if needed.',up:'+25% damage per strike.',cd:0,ult:true}]};
   const state=installKitState(api,'lia',()=>({shadow:null,hunt:null,smoke:null}));
-  function pick(range,aim,skip){
+  const activeSmoke=(g,s)=>s.smoke?.until>g.t?s.smoke:null;
+  function pick(range,aim,skip,visited){
     const g=api.G,p=g.p;let best=null,score=Infinity;
     for(const e of g.enemies){
-      if(e.dead||e===skip||(e.type==='body'&&!e.near))continue;
+      if(e.dead||e===skip||visited?.has(e)||(e.type==='body'&&!e.near))continue;
       const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy);
       if(d>range||!clearLine(p,e,p.r))continue;
       const alignment=aim?(dx*aim[0]+dy*aim[1])/(d||1):1;
@@ -65,9 +66,14 @@ export function installLia(api){
   }
   function huntStrike(s){
     const g=api.G,h=s.hunt;
-    const target=pick(300,null,h.last)||pick(300);
+    const unvisited=h.visited&&pick(300,null,h.last,h.visited);
+    const target=unvisited||pick(300,null,h.last)||pick(300);
     if(!target){s.hunt=null;return false}
-    blink(target,g.p.face,300,h.damage,4);h.last=target;
+    const dealt=blink(target,g.p.face,300,h.damage,4);h.last=target;
+    if(h.visited&&dealt>0&&!h.visited.has(target)){
+      h.visited.add(target);
+      if(h.visited.size===3&&h.left===1)h.left++;
+    }
     if(--h.left===0)s.hunt=null;else h.next=g.t+.18;
     return true;
   }
@@ -79,10 +85,34 @@ export function installLia(api){
     showCooldown(g,2,s.shadow?'Hidden · '+(s.shadow.until-g.t).toFixed(1)+'s':'');
   });
   CAST.lia=[
-    r=>liaShadow(api.G)||state().hunt?false:fireAtNearest(api,r,{range:350,speed:520,pierce:1}),
-    r=>{const g=api.G,[x,y]=aimDir();state().shadow=null;
-      for(const e of g.enemies)if(!e.dead&&inDirectedLine(e,g.p.x,g.p.y,x,y,g.technique.length,CRESCENT_CUT_WIDTH))
-        hit(e,g.technique.damage*rm(r),{hero:'lia',slot:1})},
+    r=>{
+      const g=api.G;
+      if(liaShadow(g)||state().hunt)return false;
+      const pierce=g.evo[0]&&inLiaSmoke(g,g.p)?2:1;
+      return fireAtNearest(api,r,{range:350,speed:520,pierce});
+    },
+    r=>{
+      const g=api.G,s=state(),[x,y]=aimDir(),{length,damage,smokeRefund,shadowCutDamage}=g.technique;
+      const hidden=!!liaShadow(g),smoke=activeSmoke(g,s);
+      const cut=damage*rm(r)*(smoke?shadowCutDamage:1);
+      const echo=hidden&&g.evo[1]&&smoke;
+      s.shadow=null;
+      let hitSmoke=false;
+      for(const e of g.enemies){
+        if(e.dead||!inDirectedLine(e,g.p.x,g.p.y,x,y,length,CRESCENT_CUT_WIDTH))continue;
+        if(hit(e,cut,{hero:'lia',slot:1})&&smokeRefund&&inLiaSmoke(g,e))hitSmoke=true;
+      }
+      if(echo&&!g.won&&!g.raid?.won){
+        for(const e of g.enemies){
+          if(e.dead||!inDirectedLine(e,echo.x,echo.y,x,y,length,CRESCENT_CUT_WIDTH))continue;
+          if(hit(e,cut*.5,{hero:'lia',slot:1})&&smokeRefund&&inLiaSmoke(g,e))hitSmoke=true;
+          if(g.won||g.raid?.won)break;
+        }
+        g.fx.push({kind:'spell',skill:'lia-1',hero:'lia',slot:1,x:echo.x,y:echo.y,
+          a:Math.atan2(y,x),range:length,c:'#b8a2ff',life:.3,max:.3});
+      }
+      if(hitSmoke)g.cds[2]=Math.max(0,g.cds[2]-smokeRefund);
+    },
     r=>{const g=api.G,s=state(),aim=aimDir(),range=g.evo[2]?280:210;
       const damage=g.hero.skills[2].baseDamage*rm(r);
       s.hunt=null;
@@ -95,12 +125,18 @@ export function installLia(api){
         if(heal>0){p.hp+=heal;api.text(p.x,p.y-40,'Lifesteal','#a6edc1',14)}
         api.signatureReleased();
       }},
-    r=>{const g=api.G;state().shadow=null;
+    r=>{const g=api.G,s=state();s.shadow=null;
+      const echo=g.evo[3]&&activeSmoke(g,s),damage=g.hero.skills[3].baseDamage*rm(r);
+      const inWheel=(point,e)=>Math.hypot(e.x-point.x,e.y-point.y)<=BLADE_WHEEL_RADIUS+e.r&&clearLine(point,e,0);
+      if(echo)g.fx.push({kind:'ring',hero:'lia',slot:3,flourish:'echo-land',
+        x:echo.x,y:echo.y,r:BLADE_WHEEL_RADIUS,c:'#b8a2ff',life:.35,max:.35});
       for(const e of g.enemies){
-        if(e.dead||(e.type==='body'&&!e.near)||Math.hypot(e.x-g.p.x,e.y-g.p.y)>BLADE_WHEEL_RADIUS+e.r||!clearLine(g.p,e,0))continue;
-        if(hit(e,g.hero.skills[3].baseDamage*rm(r),{hero:'lia',slot:3}))e.slowT=Math.max(e.slowT||0,2);
+        if(e.dead||(e.type==='body'&&!e.near))continue;
+        const primary=inWheel(g.p,e);
+        if((primary||echo&&inWheel(echo,e))&&hit(e,damage*(primary?1:.5),{hero:'lia',slot:3}))e.slowT=Math.max(e.slowT||0,2);
       }},
     r=>{const g=api.G,s=state();s.hunt={left:3,next:g.t,last:null,damage:g.hero.skills[4].baseDamage*rm(r)};
+      if(g.evo[4])s.hunt.visited=new Set();
       if(!huntStrike(s))return false;s.shadow=null}
   ];
   const canFollowUp=()=>!state().hunt&&!liaWheelActive(api.G);

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {SPECIALIZATIONS} from '../src/content/specializations.js';
 import {installMira} from '../src/game/heroes/mira.js';
 
 function kitchen(){
   const HOOKS={newGame:[],hurt:[],cleanup:[],update:[]};
-  const g={p:{x:0,y:0,hp:60,maxHp:100},identity:{},roster:{},evo:[],enemies:[],fx:[],t:0,technique:{duration:3,force:180}};
+  const g={p:{x:0,y:0,hp:60,maxHp:100},identity:{},roster:{},evo:[],enemies:[],fx:[],t:0,technique:SPECIALIZATIONS.mira.base};
   const api={HEROES:{},CAST:{},AUTO:{},G:g,HOOKS,rm:()=>1,aimDir:()=>[1,0],
     signatureReleased(){},ring(){},text(){},
     each:(x,y,r,fn)=>g.enemies.filter(e=>Math.hypot(e.x-x,e.y-y)<=r).forEach(e=>fn(e,e.x-x,e.y-y)),
@@ -35,4 +36,19 @@ test('stove cart vents at its destination',()=>{
   const {cast,foe,tick}=kitchen();
   const edge=foe(400);cast(4);tick(.3);assert.equal(edge.hp,500);
   tick(.31);assert.equal(edge.hp,462);tick(1);assert.equal(edge.hp,462);
+});
+
+test('Stockpot paths bank portions once per guard or multi-target bash, up to the pot cap',()=>{
+  const {g,foe,cast,hurt}=kitchen();
+  const [heavy,hammered]=SPECIALIZATIONS.mira.paths;
+  g.technique=heavy.values;
+  cast(3);
+  hurt(0);assert.equal(g.roster.mira.portions,0);
+  hurt(20);hurt(20);assert.equal(g.identity.charge,2);
+  cast(3);hurt(20);assert.equal(g.identity.charge,3);
+
+  cast(2);
+  g.technique=hammered.values;
+  foe(60);cast(3);assert.equal(g.identity.charge,0);
+  foe(70);foe(80);cast(3);assert.equal(g.identity.charge,1);
 });

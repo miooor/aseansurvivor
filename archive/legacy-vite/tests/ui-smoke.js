@@ -3,6 +3,8 @@ import {checkElements} from './elements.js';
 import {checkEvolutions} from './evolutions.js';
 import {STAGES,LEVEL_UP_HEAL} from '../src/content/core.js';
 import {stageAvailable} from '../src/content/campaign-routes.js';
+import {HERO_STRIDE_ROWS} from '../src/content/hero-art.js';
+import {THOUSAND_PALMS_DURATION} from '../src/game/heroes/nadi.js';
 
 const frame=document.querySelector('#game'),report=document.querySelector('#report'),run=document.querySelector('#run');
 let evidence;
@@ -11,11 +13,13 @@ run.onclick=async()=>{
   run.disabled=true;document.querySelector('#download').disabled=true;
   evidence={date:new Date().toISOString(),browser:navigator.userAgent,checks:[],errors:[]};
   const saveKey='aseanSurvivor.v1',originalSave=localStorage.getItem(saveKey);
+  const touchLayoutKey='aseanSurvivor.touchLayout',originalLayout=localStorage.getItem(touchLayoutKey);
+  const modeKey='aseanSurvivor.blessingView',originalMode=localStorage.getItem(modeKey);
   let restoreConsole=()=>{};
   const check=(name,condition)=>{evidence.checks.push({name,pass:!!condition});if(!condition)throw new Error(name)};
   const load=()=>new Promise((resolve,reject)=>{
     const timeout=setTimeout(()=>reject(new Error('Game load timed out')),15000);
-    frame.onload=()=>{clearTimeout(timeout);resolve()};frame.src='../index.html';
+    frame.onload=()=>{clearTimeout(timeout);resolve()};frame.src='../index.html?test-art';
   });
   try{
     const clearState=(cleared,retainedStages=[])=>({cleared,retainedStages});
@@ -34,6 +38,8 @@ run.onclick=async()=>{
       stageAvailable('west','perak',clearState(['kl'])) &&
       stageAvailable('west','perak',clearState(['selangor'])));
     localStorage.removeItem(saveKey);
+    localStorage.removeItem(touchLayoutKey);
+    localStorage.removeItem(modeKey);
     await load();
     const w=frame.contentWindow;
     let d=w.document;
@@ -97,6 +103,17 @@ run.onclick=async()=>{
     check('Completed west disables Continue',$('continueExpedition').disabled);
     await setProgress(clearState([]));
     continueTo('johor');
+    check('Johor introduces the market and Raja Toyol', ['market','Raja Toyol'].every(word=>$('stageInfo').textContent.includes(word)));
+    $('openAlbum').click();
+    check('Fresh album has ten unearned cards', $('postcardAlbum').open && $('albumGrid').querySelectorAll('button:disabled').length===10);
+    $('closeAlbum').click();
+    await setProgress(clearState(['johor','johor','melaka']));
+    $('openAlbum').click();
+    check('Legacy clears backfill unique postcards', $('albumGrid').querySelectorAll('button:enabled').length===2);
+    $('albumGrid').querySelector('button:enabled').click();
+    check('Earned Johor postcard opens', $('albumDetail').textContent.includes('Bukit Timbalan'));
+    $('closeAlbum').click();
+    await setProgress(clearState([]));
     check('One Three.js canvas owns gameplay',w.__asean.scene.terrain.renderer.isWebGLRenderer && d.querySelectorAll('#gameHost canvas').length===1);
     check('All twelve playable heroes load',$('heroes').querySelectorAll('button.hero').length===12);
     const lineupIsCentered=()=>{
@@ -113,8 +130,11 @@ run.onclick=async()=>{
     check('Keyboard wraps forward and focuses the selected portrait',d.activeElement===$('hero-ustaz') && $('hero-ustaz').getAttribute('aria-pressed')==='true');
     $('heroWheel').dispatchEvent(new w.WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true}));
     check('Scrolling synchronizes the selected hero and skill strip',$('hero-rempit').getAttribute('aria-pressed')==='true' && $('heroSkills').querySelectorAll('strong')[1].textContent==='Wheelie');
+    check('Mission briefing and survivor abilities start folded',!$('missionBrief').open && !$('survivorAbilities').open);
+    $('survivorAbilities').querySelector('summary').click();
     const skillButton=$('heroSkills').children[1];skillButton.click();
     check('The selected skill opens below the entire row',skillButton.getAttribute('aria-expanded')==='true' && !$('menuSkillDescription').hidden && $('menuSkillDescription').offsetWidth >= $('heroSkills').offsetWidth-1);
+    $('survivorAbilities').querySelector('summary').click();
     $('heroNext').click();
     const layoutDeadline=Date.now()+1500;
     while(!lineupIsCentered() && Date.now()<layoutDeadline)await tick();
@@ -160,6 +180,11 @@ run.onclick=async()=>{
       const from=STAGES.find(stage=>stage.id===stages[i][0]),to=STAGES.find(stage=>stage.id===id);
       return leg && matchesPin(leg[0],from) && matchesPin(leg.at(-1),to);
     }));
+    const mapTools=$('atlasTools'),mapToggle=$('atlasToolsToggle');
+    check('Map tools start folded with one launch action',!mapTools.open &&
+      d.querySelectorAll('.mission-launch button').length===1);
+    mapToggle.click();
+    check('Map tools reveal route and terrain controls',[$('atlasTour'),$('atlasExplore')].every(button=>button.offsetHeight>=44));
     const countries=new Set([$('atlasCountry').textContent]);
     for(let i=1;i<stops.length;i++){
       $('atlasNext').click();countries.add($('atlasCountry').textContent);
@@ -172,6 +197,7 @@ run.onclick=async()=>{
     $('atlasTour').click();
     check('Tour can be paused',$('atlasTour').getAttribute('aria-pressed')==='false');
     $('atlasOverview').click();
+    check('Overview closes map tools and returns focus',!mapTools.open && d.activeElement===mapToggle);
     check('Overview returns to the Johor origin',$('atlasPrevious').disabled && $('atlasPlace').textContent==='Johor');
     $('hero-ustaz').focus();
     lobbyKey('keydown',' ','Space');
@@ -195,6 +221,11 @@ run.onclick=async()=>{
       const offers=openBlessings();
       const bolts=offers.find(card=>card.textContent.includes('Nur'));
       const coffee=offers.find(card=>card.textContent.includes('Kopi O'));
+      const extra=bolts.querySelector('.up-values span:nth-child(2)');
+      check('Simple shows one rank change by default',!extra.getClientRects().length && $('simpleView').getAttribute('aria-pressed')==='true');
+      $('advancedView').click();
+      check('Advanced expands the same choices without spending a blessing',
+        extra.getClientRects().length && offers.every((card,i)=>card===$('ups').children[i]) && blessings.choosing);
       check('Rank five previews the bolt breakpoint and its completed recipe',
         bolts?.querySelector('.up-values')?.textContent.includes('Bolts 2 → 3') &&
         bolts.querySelector('.available')?.textContent.includes('Nur Purnama'));
@@ -208,7 +239,7 @@ run.onclick=async()=>{
         pin.dispatchEvent(new w.Event('change',{bubbles:true}));
       };
       track('0');
-      check('Pin highlights the matching rank',bolts.querySelector('.up-tracking').textContent==='Advances pin');
+      check('Pin highlights the matching rank',bolts.querySelector('.up-tracking').textContent==='Advances your goal');
       track('');
       check('Removing the pin clears its guidance',blessings.trackedEvolution===null && !$('recipeProgress').textContent);
       track('1');
@@ -216,7 +247,7 @@ run.onclick=async()=>{
       pin.dispatchEvent(new w.KeyboardEvent('keydown',{key:'1',code:'Digit1',bubbles:true,cancelable:true}));
       check('Changing recipes keeps the original offer and consumes no pick',
         blessings.choosing && blessings.pending===0 && offers.every((card,i)=>$('ups').children[i]===card) &&
-        bolts.querySelector('.up-tracking').hidden && coffee.querySelector('.up-tracking').textContent==='Advances pin');
+        bolts.querySelector('.up-tracking').hidden && coffee.querySelector('.up-tracking').textContent==='Advances your goal');
       coffee.click();
       check('Picking the ingredient leaves evolution for a separate choice',!blessings.evo[1]);
       check('Next picker offers the completed recipe',
@@ -224,8 +255,10 @@ run.onclick=async()=>{
       check('Evolution header identifies its target slot and card names the original skill',
         $('up0').querySelector('.up-meta .up-slot')?.textContent===blessings.hero.skills[1].key &&
         $('up0').querySelector('.up-rank')?.textContent.includes(blessings.hero.skills[1].name));
-      check('Next picker carries the ready pin',pin.value==='1' && $('recipeProgress').textContent==='Recipe ready' &&
-        $('up0').querySelector('.up-tracking').textContent==='Claim pinned evolution');
+      check('Advanced stays selected on the next level', $('advancedView').getAttribute('aria-pressed')==='true');
+      $('simpleView').click();
+      check('Next picker carries the ready pin',pin.value==='1' && $('recipeProgress').textContent==='Ready to claim' &&
+        $('up0').querySelector('.up-tracking').textContent==='Claim your evolution');
       $('up0').click();
       check('Claiming the tracked evolution clears the pin',blessings.evo[1] && blessings.trackedEvolution===null);
       blessings.ranks=[5,2,2,5,5];
@@ -244,53 +277,78 @@ run.onclick=async()=>{
       ready.toMenu();
     }
     await checkEvolutions(w,check);
+    const rosterIcons=new Set(),signatureIcons=new Set();
+    const crop=icon=>{
+      if(!icon)return null;
+      const style=w.getComputedStyle(icon);
+      if(style.backgroundImage.includes('nadi-buddha-lotus.webp'))return 'lotus';
+      if(style.backgroundImage.includes('sari-tempest-icon.png'))return 'keris tempest';
+      return style.backgroundImage.includes('survivor-ability-icons.webp')?style.backgroundPosition:null;
+    };
     for(const button of $('heroes').querySelectorAll('button.hero')){
       const id=button.id.slice(5),rt=w.__asean;
+      button.click();
+      const lobbyIcons=[...$('heroSkills').querySelectorAll('.ability-art')].map(crop);
+      check(id+' shows dedicated artwork for its five attacks',lobbyIcons.length===5&&lobbyIcons.every(Boolean));
+      lobbyIcons.forEach(icon=>rosterIcons.add(icon));
+      const signature=crop($('heroTrait').querySelector('.signature-art'));
+      signatureIcons.add(signature);
       await rt.scene.prepareHero(id);
       for(const rank of [1,2,3,4,5]){
         rt.newGame(id,0,true);
         const g=rt.G;
         g.auto=false;g.enemies=[];g.ranks[0]=rank;g.cds[0]=0;
-        const enemy=rt.makeGhost('pocong',g.p.x+62,g.p.y);
+        const enemy=rt.makeGhost('pocong',g.p.x+(id==='sari'?145:62),g.p.y);
         enemy.hp=enemy.maxHp=9999;enemy.spd=0;
         if(id==='nadi'){
           g.st.crit=0;g.noElements=true;
-          const targets=[enemy,...[-25,25].map(dy=>rt.makeGhost('pocong',g.p.x+43,g.p.y+dy))];
+          enemy.x=g.p.x+180;
+          const targets=[enemy,...[-75,75].map(dy=>rt.makeGhost('pocong',g.p.x+150,g.p.y+dy))];
           for(const foe of targets)Object.assign(foe,{hp:9999,maxHp:9999,spd:0,stun:999});
           rt.step(16);
           const expected=1+Math.floor((rank-1)/2);
-          check('Open Palm hits '+expected+' melee targets at rank '+rank,g.projs.length===0&&targets.filter(e=>e.hp<9999).length===expected);
+          check('Buddha Palm launches '+expected+' ranged shots at rank '+rank,g.projs.length===expected&&
+            g.projs.every(shot=>shot.kind==='buddha-palm')&&targets.every(foe=>foe.hp===9999));
+          for(let i=0;i<9;i++)rt.step(50);
+          check('Buddha Palm reaches '+expected+' ranged targets at rank '+rank,targets.filter(foe=>foe.hp<9999).length===expected);
           continue;
         }
         rt.step(16);
-        const melee=id==='nok'||id==='mira';
+        const melee=id==='mira'||id==='nok'&&rank===1;
         const count=(melee?Number(rank>=2):1)+Math.floor((rank-1)/2)+Number(id==='lan'&&rank>=4);
         check(id+' basic rank '+rank+' launches '+count+' projectiles',g.projs.length===count);
         check(id+' basic shots inherit their unlocked rank '+rank,g.projs.every(q=>q.basicRank===(rank===1?undefined:rank)));
         check(id+' projectiles have independent contacts at rank '+rank,new Set(g.projs.map(q=>q.hit)).size===count);
       }
+      const hudIcons=[...$('skills').querySelectorAll('.skill-art')].map(crop);
+      check(id+' reuses the lobby attack crops in combat',hudIcons.length===4&&hudIcons.every((icon,i)=>icon===lobbyIcons[i+1]));
+      check(id+' reuses the lobby signature crop in combat',signature&&crop($('signature').querySelector('.signature-art'))===signature);
+      if(id==='ustaz'){
+        const q=$('sk1'),f=$('sk3'),r=$('sk4');
+        const g=rt.G;g.auto=false;g.cds[1]=2.4;g.ult=g.hero.ultNeed/2;g.identity.charge=g.hero.identity.max;
+        rt.step(0);
+        check('Skill art communicates cooldown, ultimate charge and signature readiness',
+          q.querySelector('.cdn').textContent==='3'&&q.getAttribute('aria-label').endsWith('Cooldown 3s')&&
+          r.querySelector('.cdn').textContent==='50%'&&r.getAttribute('aria-label').endsWith('50% charged')&&
+          f.classList.contains('empowered')&&f.getAttribute('aria-label').endsWith('Sanctuary ready')&&$('signature').classList.contains('charged'));
+        g.cds[1]=0;g.ult=g.hero.ultNeed;rt.step(0);
+        check('Skill availability replaces timers with ready state',
+          [q,r].every(skill=>!skill.querySelector('.cdn').textContent&&skill.getAttribute('aria-label').endsWith('Ready')));
+      }
       rt.toMenu();
     }
-    const rosterIcons=new Set();
+    check('All twelve survivors use distinct attack and signature crops',
+      rosterIcons.size===60&&signatureIcons.size===12&&[...signatureIcons].every(icon=>!rosterIcons.has(icon)));
     for(const [id,country] of [['asha','sg'],['mira','ph'],['dani','bn'],['vanna','kh'],['keo','la'],['nadi','mm'],['lia','tl']]){
       $('hero-'+id).click();
       const flag=w.getComputedStyle($('hero-'+id),'::before');
       check(id+' shows its own flag behind the portrait at 30% opacity',flag.backgroundImage.includes('/flags/'+country+'.webp')&&flag.opacity==='0.3');
-      const icons=[...$('heroSkills').querySelectorAll('.ability-art')].map(icon=>w.getComputedStyle(icon));
-      const artwork=id==='mira'?'pag-pag-icons.webp':id==='lia'?'lia-shadow-icons.svg':id==='nadi'?'mingun-icons.webp':id==='dani'?'gold-sultan-icons.webp':'roster-skill-icons.webp';
-      check(id+' shows dedicated artwork for all five attacks',icons.length===5&&icons.every(icon=>icon.backgroundImage.includes(artwork)));
-      const positions=icons.map(icon=>icon.backgroundPosition);
-      positions.forEach(position=>rosterIcons.add(artwork+position));
       $('start').click();
       const until=Date.now()+12000;
       while(!w.__asean.G && Date.now()<until)await tick();
       const rt=w.__asean,g=rt.G;
       check(id+' starts from the wheel with the selected kit',g?.hero.id===id && $('heroSkills').children[1].textContent.includes(g.hero.skills[1].name));
       if(!g)continue;
-      check(id+' uses the same active-skill icons in the combat HUD',[...$('skills').querySelectorAll('.skill-art')].every((icon,i)=>{
-        const art=w.getComputedStyle(icon);
-        return art.backgroundImage.includes(artwork)&&art.backgroundPosition===positions[i+1];
-      }));
       g.auto=false;g.cds[0]=999;rt.scene.update(0,0);
       const sprite=rt.scene.sprites.get(g.p);
       check(id+' uses its own idle sprite and feet pivot',sprite.key==='hero-motion-'+id && Number(sprite.frame.name)>=56 && sprite.originY>.5);
@@ -396,13 +454,17 @@ run.onclick=async()=>{
         check('A timed register moves the next echo to the aimed beat',trial.roster.keo.pulses[0].x>p.x+150&&trial.roster.keo.pulses[0].damage===42);
       }
       if(id==='nadi'){
-        const foe=target(72);trial.st.crit=1;rt.tryCast(1);
-        for(let i=0;i<33;i++)rt.step(50);
+        const foe=target(72),started=trial.t;trial.st.crit=1;rt.tryCast(1);
+        for(let i=0;i<60&&trial.t-started<1.55;i++)rt.step(50);
         check('Critical palms fill Perfect Recall',trial.identity.ready&&foe.hp<foe.maxHp);
+        check('Thousand Palms sustains the barrage and cast pose past 1.5 seconds',
+          trial.t-started>1.5&&trial.roster.nadi.barrage&&trial.identity.castSlot===1&&trial.identity.castT>0);
+        for(let i=0;i<60&&trial.t-started<THOUSAND_PALMS_DURATION+.05;i++)rt.step(50);
+        check('Thousand Palms finishes with its cast pose',!trial.roster.nadi.barrage&&trial.identity.castT===0);
         rt.tryCast(2);
         check('Hand of Buddha spends Recall on a travelling wave',!trial.identity.ready&&trial.roster.nadi.waves[0]?.empowered);
         trial.ult=trial.hero.ultNeed;rt.tryCast(4);
-        check('Buddha’s Refuge raises a statue with three guardians',trial.roster.nadi.ward?.monks.length===3);
+        check('Buddha Lotus launches a golden flower for seven seconds',trial.roster.nadi.lotus?.until===trial.t+7);
       }
       if(id==='lia'){
         const prey=target(110),start=p.x;
@@ -431,7 +493,6 @@ run.onclick=async()=>{
       rt.openLevelUp();check(id+' can rank up',$('levelup').hidden===false);
       rt.toMenu();
     }
-    check('The seven new survivors use 35 distinct icon crops',rosterIcons.size===35);
     for(const [id,name] of [['ustaz','Ustaz Fadli'],['rempit','Mat Rempit "Kama"'],['nok','Nok'],['lan','Cô Lan'],['sari','Sari']]){
       $('hero-'+id).click();
       check(name+' selection and skill details',$('hero-'+id).getAttribute('aria-pressed')==='true'&&$('selectedHeroName').textContent===name&&$('heroSkills').children.length===5);
@@ -472,8 +533,13 @@ run.onclick=async()=>{
         for(let i=0;i<4;i++)runtime.scene.update(0,50);
         runtime.scene.drawTerrain();
         const airborne=actorLayer.sheets.get('hero-skills-nok').geometry.getAttribute('pose');
-        check('Leap shadow uses ground coordinates and a separate lift',Math.abs(airborne.getY(0)-g.p.y)<.01&&airborne.getZ(0)>60&&airborne.getW(0)===1);
-        check('The player health bar follows Nok into the air',health.getBoundingClientRect().bottom<grounded-20);
+        const reduced=w.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        check('Leap shadow stays registered to Nok’s ground coordinates',Math.abs(airborne.getY(0)-g.p.y)<.01&&airborne.getW(0)===1);
+        if(reduced)check('Reduced motion keeps the leap sprite at ground height',airborne.getZ(0)===0);
+        else{
+          check('Leap height is separate from the shadow position',airborne.getZ(0)>60);
+          check('The player health bar follows Nok into the air',health.getBoundingClientRect().bottom<grounded-20);
+        }
         runtime.newGame(id,0);runtime.scene.update(0,0);
       }
       // Animation failures: missing directional frames, frozen cycles, wrong attack facing,
@@ -483,18 +549,27 @@ run.onclick=async()=>{
       animRun.events.add('regionalElite');
       for(const type of Object.keys(animRun.stage.folklore))animRun.events.add('arrival:'+type);
       animRun.auto=false;animRun.spawnT=animRun.durianT=999;animRun.cds[0]=999;
+      const finishFlight=()=>{
+        const flight=animRun.sea.kerisFlight;
+        if(!flight)return;
+        // The pose sweep reuses one run. Expiry at normal speed is checked in combat.
+        flight.age=flight.duration;
+        animRun.stop=0;
+        runtime.step(50);
+      };
       const actor=()=>[...scene.sprites.values()].find(o=>o.key==='hero-motion-'+id);
       const directions=[['KeyD'],['KeyD','KeyS'],['KeyS'],['KeyS','KeyA'],['KeyA'],['KeyA','KeyW'],['KeyW'],['KeyW','KeyD']];
       for(let direction=0;direction<8;direction++){
         const walkFrames=new Set(),rideAngles=new Set(),attackFrames=new Set();
         for(const code of directions[direction])w.dispatchEvent(new w.KeyboardEvent('keydown',{code}));
-        for(let n=0;n<16;n++){scene.update(0,50);const sprite=actor();if(sprite){walkFrames.add(Number(sprite.frame.name));rideAngles.add(sprite.rotation)}}
+        for(let n=0;n<32;n++){scene.update(0,25);const sprite=actor();if(sprite){walkFrames.add(Number(sprite.frame.name));rideAngles.add(sprite.rotation)}}
         for(const code of directions[direction])w.dispatchEvent(new w.KeyboardEvent('keyup',{code}));
-        if(id==='rempit')check('Kama rides straight without suspension jitter in direction '+direction,
-          walkFrames.size===1&&walkFrames.has(direction)&&rideAngles.size===1&&rideAngles.has(0));
-        else if(w.matchMedia('(prefers-reduced-motion: reduce)').matches)check(name+' holds a quiet walk pose in direction '+direction,walkFrames.size===1&&walkFrames.has(direction));
-        else check(name+' walks through four frames in direction '+direction,walkFrames.size===4&&[...walkFrames].every(f=>f<32&&f%8===direction));
+        if(w.matchMedia('(prefers-reduced-motion: reduce)').matches)check(name+' holds a quiet travel pose in direction '+direction,walkFrames.size===1&&walkFrames.has(direction));
+        else check(name+' plays eight travel poses in direction '+direction,
+          walkFrames.size===HERO_STRIDE_ROWS.length&&HERO_STRIDE_ROWS.every(row=>walkFrames.has(row*8+direction)));
+        if(id==='rempit')check('Kama’s chassis stays level when riding straight in direction '+direction,rideAngles.size===1&&rideAngles.has(0));
         scene.update(0,50);
+        if(id==='nok')Object.assign(animRun.p,{x:0,y:0,vx:0,vy:0});
         const angle=direction*Math.PI/4;
         $('game').dispatchEvent(new w.MouseEvent('mousemove',{clientX:w.innerWidth/2+Math.cos(angle)*100,clientY:w.innerHeight/2+Math.sin(angle)*100}));
         animRun.cds[1]=0;w.__asean.tryCast(1);
@@ -510,33 +585,52 @@ run.onclick=async()=>{
         scene.update(0,50);
         const rider=scene.sprites.get(animRun.p);
         check('Kama keeps riding east while throwing his spanner west',animRun.projs.some(p=>p.kind==='spanner'&&p.vx<0)&&
-          rider.key==='hero-motion-rempit'&&Number(rider.frame.name)===0);
+          rider.key==='hero-motion-rempit'&&HERO_STRIDE_ROWS.some(row=>Number(rider.frame.name)===row*8));
         w.dispatchEvent(new w.KeyboardEvent('keyup',{code:'KeyD'}));
         enemy.dead=true;
         animRun.cds[0]=999;
       }
       for(let slot=1;slot<=4;slot++)for(let direction=0;direction<8;direction++){
+        if(id==='nok'||id==='sari')Object.assign(animRun.p,{x:0,y:0,vx:0,vy:0});
+        if(id==='sari'&&slot===4)finishFlight();
         const angle=direction*Math.PI/4,poses=new Set();
         $('game').dispatchEvent(new w.MouseEvent('mousemove',{clientX:w.innerWidth/2+Math.cos(angle)*100,clientY:w.innerHeight/2+Math.sin(angle)*100}));
+        if(id==='sari'){
+          animRun.p.face=[Math.cos(angle),Math.sin(angle)];
+          if(slot===3){
+            animRun.enemies=[];
+            const target=w.__asean.makeGhost('pocong',Math.cos(angle)*80,Math.sin(angle)*80);
+            Object.assign(target,{hp:10000,maxHp:10000,stun:999,dmg:0});
+          }
+        }
         const steer=id==='rempit'&&slot===1?directions[direction]:[];
         for(const code of steer)w.dispatchEvent(new w.KeyboardEvent('keydown',{code}));
         animRun.cds[slot]=0;animRun.ult=animRun.hero.ultNeed;
         w.__asean.tryCast(slot);
         for(const code of steer)w.dispatchEvent(new w.KeyboardEvent('keyup',{code}));
         const effect=animRun.fx.findLast(f=>f.kind==='spell');
-        check(name+' skill '+slot+' has its own effect '+direction,effect?.skill===id+'-'+slot);
+        const poseDirection=id==='sari'&&slot===2?(Math.round(animRun.identity.castAngle/(Math.PI/4))+8)%8:direction;
+        check(name+' skill '+slot+' has its own effect '+direction,id==='nok'&&slot===3?!!animRun.sea.kneeShot:effect?.skill===id+'-'+slot);
         for(let n=0;n<35;n++){scene.update(0,40);const sprite=[...scene.sprites.values()].find(o=>o.key==='hero-skills-'+id);if(sprite)poses.add(Number(sprite.frame.name));if(scene.sprites.get(animRun.p)?.key==='nok-flying-knee')poses.add('knee')}
-        check(name+' skill '+slot+' distinct poses '+direction,id==='nok'&&slot===1?poses.has('knee')&&!animRun.sea.knee:poses.has((slot-1)*16+direction)&&poses.has((slot-1)*16+8+direction));
+        check(name+' skill '+slot+' distinct poses '+direction,id==='nok'&&slot===1?poses.has('knee')&&!animRun.sea.knee:id==='nok'&&slot===2?poses.size>=3&&!animRun.sea.cyclone:id==='nok'&&slot===3?poses.size>=1&&!animRun.sea.kneeShot:poses.has((slot-1)*16+poseDirection)&&poses.has((slot-1)*16+8+poseDirection));
       }
       // Crowded battles must not evict a still-active ultimate to make room for hit sparks.
+      if(id==='sari')finishFlight();
       animRun.ult=animRun.hero.ultNeed;animRun.cds[4]=0;w.__asean.tryCast(4);
       for(let n=0;n<650;n++)animRun.fx.push({kind:'ring',x:0,y:0,r:2,c:'#fff',life:2,max:2});
       for(let n=0;n<6;n++)scene.update(0,50);
-      check(name+' ultimate survives effect pressure',animRun.fx.length<=600&&animRun.fx.some(f=>f.skill===id+'-4'));
+      check(name+' ultimate survives effect pressure',animRun.fx.length<=600&&(id==='sari'?!!animRun.sea.kerisFlight:animRun.fx.some(f=>f.skill===id+'-4')));
       for(let n=0;n<30;n++)scene.update(0,50);
       check(name+' returns to directional idle',[...scene.sprites.values()].some(o=>o.key==='hero-directions'));
-      w.__asean.G.cds[3]=0;$('sk3').click();check(name+' manual skill activates',w.__asean.G.cds[3]>0);
-      check(name+' emits its themed skill effect',animRun.fx.some(f=>f.kind==='spell'&&f.hero===id&&f.slot===3));
+      if(id==='sari'){
+        animRun.p.face=[1,0];
+        $('game').dispatchEvent(new w.MouseEvent('mousemove',{clientX:w.innerWidth/2+100,clientY:w.innerHeight/2}));
+        animRun.enemies=[];
+        const target=w.__asean.makeGhost('pocong',animRun.p.x+80,animRun.p.y);
+        Object.assign(target,{hp:10000,maxHp:10000,dmg:0,stun:999});
+      }
+      w.__asean.G.cds[3]=0;$('sk3').click();check(name+' manual skill activates',id==='nok'?!!animRun.sea.kneeShot:w.__asean.G.cds[3]>0);
+      check(name+' emits its themed skill effect',id==='nok'?!!animRun.sea.kneeShot:animRun.fx.some(f=>f.kind==='spell'&&f.hero===id&&f.slot===3));
       $('pauseButton').click();
       check(name+' pauses',!$('pause').hidden&&w.__asean.G.paused);
       const frozenTime=animRun.t;scene.update(0,50);
@@ -562,12 +656,9 @@ run.onclick=async()=>{
         for(let i=0;i<2;i++)g.zones.push({kind:'fire',x:204+i,y:0,r:24,life:2,max:2,dps:20,acc:0});
         g.cds[1]=3;rt.tryCast(3);check('Two ignited patches refund two seconds of Wheelie',g.cds[1]===1);check('Horn ignites nearby exhaust once per target',target.hp===980&&g.zones.length===0);
       }else if(id==='nok'){
-        const close=foe(70),tip=foe(190);rt.tryCast(1);
-        for(let i=0;i<10;i++)rt.step(50);
+        const close=foe(70),tip=foe(270);rt.tryCast(1);
+        for(let i=0;i<12;i++)rt.step(50);
         check('Flying Knee rewards full extension',close.hp-tip.hp===27&&tip.stun>0);
-        close.x=g.p.x+45;close.y=g.p.y;
-        rt.tryCast(3);close.kvx=0;rt.tryCast(2);
-        check('Wai Khru changes Turning Elbow into an inward sweep',close.kvx<0&&close.stun>0);
       }else if(id==='lan'){
         const soaked=foe(40),nearby=foe(100);soaked.slowT=3;rt.tryCast(2);
         Object.assign(g.sea.allies[0],{x:40,y:0,tg:soaked,cd:0});g.sea.allies.slice(1).forEach(a=>a.cd=1);
@@ -709,30 +800,139 @@ run.onclick=async()=>{
         $('sk1').click();
         check('Redline powers a longer burning dash',g.identity.charge===0&&g.p.dash.fire&&g.p.dash.t>.3);
       }else if(id==='nok'){
-        foe();$('sk1').click();g.cds[1]=0;$('sk1').click();
-        check('Repeating a technique does not build Nok rhythm',g.identity.charge===1);
-        $('sk2').click();const e=foe(100),hp=e.hp;$('sk3').click();
-        check('Three alternating techniques release Nok finisher',g.identity.charge===0&&g.identity.releaseT>0&&e.hp<hp);
-        g.cds[1]=0;$('sk1').click();advance(6.5);
-        check('Nok rhythm expires when the chain stops',g.identity.charge===0);
+        const key=code=>{
+          w.dispatchEvent(new w.KeyboardEvent('keydown',{code}));
+          w.dispatchEvent(new w.KeyboardEvent('keyup',{code}));
+        };
+        const cast=slot=>{g.cds[slot]=0;$('sk'+slot).click()};
+        const stationary=(dx,dy,boss=false)=>Object.assign(
+          rt.makeGhost('toyol',g.p.x+dx,g.p.y+dy),
+          {hp:1000,maxHp:1000,r:8,spd:0,dmg:0,boss}
+        );
+        const far=stationary(315,0);
+        g.cds[0]=0;advance(.6);g.cds[0]=999;
+        check('Rank-one Bell-Ringer hits a distant ghost',far.hp===985);
+        g.enemies=[];g.projs=[];
+        const start=g.p.x,close=stationary(65,0),tip=stationary(285,0);
+        key('KeyQ');advance(.5);
+        check('Flying Knee travels across the field and rewards the tip',g.p.x>start+180&&close.hp===946&&tip.hp===919);
+        g.enemies=[];
+        const spinStart=g.p.x,target=stationary(65,-35),boss=stationary(65,35,true);
+        cast(2);advance(.65);
+        check('Cyclone Kick travels and lands separate strikes',g.p.x>spinStart+140&&target.hp<=964&&target.hp>=952);
+        check('Cyclone Kick caps boss hits and leaves it mobile',boss.hp===976&&boss.stun===0&&boss.kvx===0);
+
+        g.enemies=[];const arcTarget=stationary(250,0);
+        key('KeyF');
+        const first=g.projs.at(-1);
+        check('First F throws a left knee arc and opens the follow-up',first.kneeSide===-1&&g.cds[3]===0&&arcTarget.hp===1000);
+        key('KeyF');check('Triple Knee rejects simultaneous presses',g.sea.kneeString?.count===1);
+        advance(.2);
+        w.dispatchEvent(new w.KeyboardEvent('keydown',{code:'KeyF',repeat:true}));
+        check('Holding F cannot advance Triple Knee',g.sea.kneeString?.count===1);
+        $('sk3').click();
+        check('The F button throws a right knee arc',g.projs.at(-1).kneeSide===1&&g.sea.kneeString?.count===2);
+        advance(.2);key('KeyF');
+        const third=g.projs.at(-1);
+        check('The bonus knee throws a stronger left arc and starts cooldown',
+          third.kneeSide===-1&&third.kneeStrike===3&&third.dmg===first.dmg*1.65&&g.cds[3]>0&&!g.sea.kneeString);
+        advance(.65);
+        check('All three knee arcs travel to the distant target',Math.abs(arcTarget.hp-897.8)<1e-6);
+        cast(3);advance(.95);
+        check('An unfinished Triple Knee enters cooldown on timeout',!g.sea.kneeString&&g.identity.charge===0&&g.cds[3]>0);
+        g.enemies=[];stationary(250,0);
+        g.autoMode=1;g.auto=true;g.cds[1]=999;g.cds[3]=0;advance(.7);
+        check('AUTO completes Triple Knee even with Q on cooldown',g.cds[3]>0&&g.identity.releaseT>0&&g.projs.some(shot=>shot.kneeStrike===3));
+        g.auto=false;cast(3);
       }else if(id==='lan'){
         const e=foe(80);e.slowT=30;$('sk2').click();advance(5);
         check('Lan gains Tide by hitting slowed enemies',g.identity.charge===100);
         g.cds[2]=0;const count=g.sea.allies.length;$('sk2').click();
         check('High Tide creates two additional empowered guards',g.identity.charge===0&&g.sea.allies.length===count+5&&g.sea.allies.slice(-5).every(a=>a.t>=14));
       }else{
-        const e=foe(8);$('sk3').click();e.stun=0;advance(.1);
-        check('A successful Sari counter readies Riposte',g.identity.charge===1&&g.p.hp===g.p.maxHp);
-        const hp=e.hp;g.cds[1]=0;g.cds[2]=5;$('sk1').click();
-        check('Riposte consumes charge and refreshes Tiger Step',g.identity.charge===0&&g.cds[2]===0&&e.hp<hp);
-        g.p.onContact(e);advance(.5);g.p.onContact(e);e.dead=true;advance(4.5);
-        check('Unused Riposte expires',g.identity.charge===0);
+        const press=(type,code)=>w.dispatchEvent(new w.KeyboardEvent(type,{code}));
+        const cast=slot=>{g.cds[slot]=0;$('sk'+slot).click()};
+        const simulate=seconds=>{for(let t=0;t<seconds;t+=.04){g.stop=0;rt.step(40)}};
+        const clearFoes=()=>{g.enemies=[];g.projs=[]};
+        const near=foe(54),behind=foe(-54),flank=foe(66);flank.y+=26;
+        g.cds[0]=0;simulate(.04);
+        check('Sari opens with a close keris slash and leaves ghosts behind her alone',
+          near.hp<near.maxHp&&flank.hp<flank.maxHp&&behind.hp===behind.maxHp&&g.projs.length===0&&g.fx.some(f=>f.skill==='sari-0'&&f.range>0));
+        clearFoes();const far=foe(140);g.cds[0]=0;simulate(.04);g.cds[0]=999;
+        check('Sari throws a returning keris when her target is outside slash reach',
+          g.projs.some(p=>p.kind==='kris')&&far.hp===far.maxHp);
+        simulate(.42);
+        check('The ranged fallback reaches and damages a ghost beyond slash reach',far.hp<far.maxHp);
+        cast(3);
+        check('Sash stays ready when no enemy is in reach',g.cds[3]===0&&g.identity.charge===0);
+        clearFoes();const ghost=foe(80),rear=foe(-60);
+        const oldY=ghost.y;press('keydown','KeyS');cast(3);press('keyup','KeyS');
+        check('Sash swings only the aimed ghost toward the held side',
+          g.identity.charge===1&&ghost.y>oldY+50&&ghost.hp<ghost.maxHp&&rear.hp===rear.maxHp);
+        g.cds[1]=g.cds[2]=5;
+        const hp=ghost.hp;$('sk1').click();
+        check('Q spends Momentum on a wider sweep through its cooldown',
+          g.identity.charge===0&&g.cds[2]===5&&ghost.hp<hp&&g.fx.some(f=>f.skill==='sari-1'&&f.empowered));
+        clearFoes();const anchor=foe(100);anchor.boss=true;
+        const anchorX=anchor.x,anchorY=anchor.y,playerY=g.p.y;
+        press('keydown','KeyS');cast(3);press('keyup','KeyS');
+        check('A boss anchors Sari’s swing toward the held side',
+          g.identity.charge===1&&g.p.y>playerY+50&&anchor.x===anchorX&&anchor.y===anchorY);
+        clearFoes();g.cds[1]=g.cds[2]=5;
+        press('keydown','KeyS');$('sk2').click();press('keyup','KeyS');
+        check('E spends Momentum on an angled step while keeping Q on cooldown',
+          !g.identity.charge&&g.cds[1]===5&&g.p.dash?.vx>0&&g.p.dash.vy>0&&g.p.dash.stopAtBlocker);
+        const start={x:g.p.x,y:g.p.y};simulate(.20);
+        check('The angled step leaves four echoes including its actual landing',
+          g.sea.images.length===4&&g.sea.images.some(m=>m.x===g.p.x&&m.y===g.p.y)&&
+          Math.hypot(g.p.x-start.x,g.p.y-start.y)>100);
+        simulate(.6);foe(80);cast(3);
+        check('A successful Sash can earn Momentum again',g.identity.charge===1);
+        simulate(4.5);
+        check('Unused Sash Momentum expires',g.identity.charge===0);
+        Object.assign(g.p,{x:0,y:0,vx:0,vy:0,face:[1,0]});
+        clearFoes();
+        const first=foe(-450),second=foe(570);second.y+=140;
+        g.ult=g.hero.ultNeed;
+        press('keydown','KeyR');press('keyup','KeyR');
+        check('Keyboard R launches Keris Tempest without immediate damage',
+          g.ult===0&&g.sea.kerisFlight?.blades.length===5&&first.hp===first.maxHp&&second.hp===second.maxHp);
+        press('keydown','KeyS');simulate(.52);press('keyup','KeyS');
+        simulate(1.5);
+        check('Flying keris reach scattered ghosts while Sari walks',first.hp<first.maxHp&&second.hp<second.maxHp);
+        simulate(6.1);
+        check('Keris Tempest expires after eight seconds',!g.sea.kerisFlight);
+        clearFoes();canvasAim();
+        const blocker=g.world.blockers.find(b=>b.h>130&&b.w>60&&g.world.walkable(b.x-32,b.y+b.h/2,g.p.r));
+        Object.assign(g.p,{x:blocker.x-32,y:blocker.y+blocker.h/2,vx:0,vy:0,face:[1,0]});
+        press('keydown','KeyS');cast(2);press('keyup','KeyS');simulate(.2);
+        check('Tiger Afterstep stops on solid terrain and reports its safe landing',
+          g.p.x<=blocker.x-g.p.r+.001&&g.world.walkable(g.p.x,g.p.y,g.p.r)&&
+          g.sea.fx.some(f=>f.kind==='sari-land'&&f.x===g.p.x&&f.y===g.p.y));
+        const throughWall=foe(blocker.w+80);
+        g.ult=g.hero.ultNeed;cast(4);simulate(1.4);
+        check('The R button launches a flight that crosses ground blockers',
+          g.ult===0&&g.sea.kerisFlight&&throughWall.hp<throughWall.maxHp);
+        Object.assign(g.p,{x:0,y:0,vx:0,vy:0,face:[1,0]});clearFoes();
+        const autoTarget=foe(80);g.auto=true;g.autoMode=1;g.cds[1]=5;g.cds[3]=0;
+        simulate(.04);
+        check('AUTO Q+F pairs a snag and sweep even with Q on cooldown',
+          g.cds[3]>0&&g.identity.charge===0&&autoTarget.maxHp-autoTarget.hp===28+45);
+        g.auto=false;clearFoes();
+        const touchTarget=foe(80);
+        const touch=(type,x,y)=>$('game').dispatchEvent(new w.PointerEvent(type,{pointerId:19,pointerType:'touch',clientX:x,clientY:y}));
+        touch('pointerdown',60,300);touch('pointermove',60,352);
+        cast(3);touch('pointerup',60,352);
+        check('The touch button and stick choose a sash flank together',
+          touchTarget.y>50&&g.identity.charge===1);
       }
       const charge=g.identity.charge,castTime=g.identity.castT;
       $('pauseButton').click();rt.tryCast(1);rt.step(1000);
       check(id+' signature cannot advance or cast while paused',g.identity.charge===charge&&g.identity.castT===castTime);
       $('quit').click();$('start').click();await tick();
       check(id+' signature resets on a new run',w.__asean.G.identity.charge===0);
+      if(id==='sari')check('Sash Momentum, echoes and Keris Tempest reset on retry',!rt.G.identity.window&&!rt.G.sea.images.length&&!rt.G.sea.kerisFlight&&rt.G.cds[3]===0);
+      if(id==='nok')check('Triple Knee resets with a fresh run',!rt.G.sea.kneeString&&!rt.G.sea.kneeShot&&rt.G.cds[3]===0);
       $('pauseButton').click();$('quit').click();
     }
     for(const id of ['ustaz','rempit','nok','lan','sari','asha','mira','dani','vanna','keo','nadi','lia']){
@@ -744,7 +944,8 @@ run.onclick=async()=>{
       g.cds[0]=999;
       rt.tryCast(1);
       const baseCooldown=g.cds[1];
-      if(id==='nadi'||id==='dani')for(let i=0;i<(id==='dani'?38:25);i++)rt.step(50);
+      if(id==='nadi'||id==='dani')for(let i=0;i<(id==='dani'?38:45);i++)rt.step(50);
+      if(id==='nok')for(let i=0;i<12;i++)rt.step(50);
       g.rewards.push({event:'check-sash',slot:'belt',offer:['techniqueSash'],consumed:false});
       rt.step(0);
       d.querySelector('[data-item="techniqueSash"]').click();
@@ -755,15 +956,33 @@ run.onclick=async()=>{
       rt.toMenu();
     }
     const westStages=stages.map(([id])=>id);
+    await setProgress(clearState([]));
+    $('route-west').click();$('atlas-stage-johor').click();$('start').click();await tick();
+    const stop=w.__asean.G.world.landmarks.find(site=>site.id==='timbalan');
+    Object.assign(w.__asean.G.p,{x:stop.x,y:stop.y});
+    w.__asean.step(50);
+    await w.__asean.endGame(true);
+    check('Johor opens both coast destinations', $('next').textContent.includes('Melaka') && $('alternateRoute').textContent.includes('Pahang'));
+    $('alternateRoute').click();
+    check('Alternate destination launches Pahang on the East Coast',w.__asean.G.stage.id==='pahang' && w.__asean.G.campaignRoute==='east');
+    await w.__asean.endGame(false);
+    check('Defeat grants no postcard',$('postcardReward').hidden && !JSON.parse(localStorage.getItem(saveKey)).cleared.includes('pahang'));
+    w.__asean.toMenu();$('openAlbum').click();
+    check('Discovered landmark survives the run in the journal',$('journalNotes').textContent.includes('Sultan Ibrahim Building'));
+    $('closeAlbum').click();
+    w.__asean.newGame('ustaz',0);
+    await w.__asean.endGame(true);
+    check('Repeat clear grants no duplicate',$('postcardReward').hidden && JSON.parse(localStorage.getItem(saveKey)).cleared.length===1);
+    w.__asean.toMenu();
     const checkVictoryRoute=async(route,cleared,win,title,nextRoute,nextId)=>{
       await setProgress(clearState(cleared));
       $('route-'+route).click();
       $('atlas-stage-'+win).click();$('start').click();await tick();
       await w.__asean.endGame(true);
       check(win+' victory shows '+title,$('endt').textContent===title);
-      const nextName=STAGES.find(stage=>stage.id===nextId).name;
-      check(win+' victory offers '+nextName,!$('next').hidden && d.activeElement===$('next') &&
-        $('ends').textContent.includes(nextName));
+      const destination=STAGES.find(stage=>stage.id===nextId);
+      check(win+' awards its postcard on first clear',!$('postcardReward').hidden && $('postcardReward').textContent.includes(w.__asean.G.stage.story.postcard.title));
+      check(win+' offers the actual next destination',!$('next').hidden && $('next').textContent.includes(destination.name));
       $('next').click();
       check(win+' victory continues on '+nextRoute+' at '+nextId,
         w.__asean.G.stage.id===nextId && w.__asean.G.campaignRoute===nextRoute && !w.__asean.G.over);
@@ -795,6 +1014,7 @@ run.onclick=async()=>{
       $('atlas-stage-'+id).click();
       check(name+' map pin follows the selected mission',$('atlasPlace').textContent===name && $('atlasCount').textContent.startsWith(String(index+1).padStart(2,'0')) && $('atlasState').textContent==='Playable chapter');
       check(name+' mission briefing',$('stageTitle').textContent===name&&$('atlas-stage-'+id).getAttribute('aria-pressed')==='true');
+      check(name+' tells its local story',$('stageInfo').textContent===STAGES.find(stage=>stage.id===id).story.opening);
       $('start').click();await tick();
       check(name+' launches selected stage',w.__asean.G.stage.id===id);
       await w.__asean.endGame(true);
@@ -803,7 +1023,7 @@ run.onclick=async()=>{
         check('Victory in '+name+' advances to '+stages[index+1][1],w.__asean.G.stage.id===stages[index+1][0]);
         $('pauseButton').click();$('quit').click();
       }else{
-        check('Kedah completes the West Coast and points to Pahang',$('endt').textContent==='West Coast complete' && !$('next').hidden && $('ends').textContent.includes('Pahang'));
+        check('Kedah completes the West Coast and points to Pahang',$('endt').textContent==='West Coast complete' && !$('next').hidden && $('next').textContent.includes('Pahang'));
         $('tomenu').click();
       }
     }
@@ -827,7 +1047,8 @@ run.onclick=async()=>{
       if(index<eastStages.length-1){
         $('next').click();await tick();
       }else{
-        check('All ten clears finish Malaysia',$('endt').textContent==='Malaysia complete' && $('next').hidden && d.activeElement===$('again'));
+        check('Completed journal contains ten earned cards', !$('postcardReward').hidden && $('ends').textContent.includes('ten postcards'));
+        check('All ten clears finish Malaysia',$('endt').textContent==='Malaysia complete' && $('next').hidden);
         $('tomenu').click();
       }
     }
@@ -884,10 +1105,30 @@ run.onclick=async()=>{
     // The compact notice sits just above the skill bar on phones.
     check('Phone announcements stay readable and fit the viewport',parseFloat(w.getComputedStyle($('banner')).fontSize)>=14&&
       phoneNotice.left>=8&&phoneNotice.right<=w.innerWidth-8&&phoneNotice.bottom<=$('skills').getBoundingClientRect().top);
-    $('pauseButton').click();$('pauseGear').click();
+    $('pauseButton').click();
+    const renderer=w.__asean.scene.terrain.renderer,pausedFrame=renderer.info.render.frame;
+    await tick();
+    check('Pause reuses the last battlefield frame',renderer.info.render.frame===pausedFrame);
+    $('pauseGear').click();
     check('Phone inventory opens from Pause',w.__asean.G.paused&&!$('lootPanel').hidden);
     $('lootClose').click();
     check('Closing inventory returns to Pause',!$('pause').hidden&&w.__asean.G.paused);
+    const autoMode=$('pauseAutoMode'),touchLayout=$('touchLayout');
+    const previousMode=autoMode.value,previousLayout=touchLayout.value;
+    const choose=(select,value)=>{select.value=value;select.dispatchEvent(new w.Event('change',{bubbles:true}));};
+    choose(autoMode,String(autoMode.options.length-1));
+    check('Selecting Off in Pause updates the current run and skill bar',!w.__asean.G.auto&&$('autobtn').textContent.includes('OFF'));
+    choose(autoMode,previousMode);
+    choose(touchLayout,'left');
+    check('Left-handed setup is saved and moves the skills left',localStorage.getItem(touchLayoutKey)==='left'&&$('skills').getBoundingClientRect().left<16);
+    $('resume').click();
+    const leftTouch=(type,x)=>$('game').dispatchEvent(new w.PointerEvent(type,{pointerId:8,pointerType:'touch',clientX:x,clientY:300}));
+    leftTouch('pointerdown',30);
+    check('Left-handed movement ignores a drag starting on the left',w.__asean.joystick===null);
+    leftTouch('pointerdown',w.innerWidth-40);
+    check('Left-handed movement accepts a drag starting on the right',w.__asean.joystick?.x===w.innerWidth-40);
+    leftTouch('pointerup',w.innerWidth-40);
+    $('pauseButton').click();choose(touchLayout,previousLayout);
     $('resume').click();
     const beforeX=w.__asean.G.p.x;
     w.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD',key:'d'}));
@@ -903,6 +1144,11 @@ run.onclick=async()=>{
     while(w.__asean.G.p.x<=beforeTouch&&Date.now()<touchDeadline)await tick();
     canvas.dispatchEvent(new w.PointerEvent('pointerup',{pointerId:7,pointerType:'touch'}));
     check('Touch joystick moves and releases',w.__asean.G.p.x>beforeTouch&&w.__asean.joystick===null);
+    const drag=(type)=>canvas.dispatchEvent(new w.PointerEvent(type,{pointerId:7,pointerType:'touch',clientX:60,clientY:300}));
+    drag('pointerdown');drag('lostpointercapture');drag('pointermove');
+    check('Losing touch capture clears the joystick until a fresh drag',w.__asean.joystick===null);
+    drag('pointerdown');$('pauseButton').click();$('resume').click();drag('pointermove');
+    check('Resuming does not reuse the previous touch',w.__asean.joystick===null);
     const target=w.__asean.makeGhost('pocong',w.__asean.G.p.x+50,w.__asean.G.p.y);
     target.hp=target.maxHp=1000;target.stun=999;
     const damageRun=w.__asean.G;
@@ -995,9 +1241,9 @@ run.onclick=async()=>{
     endRun.click();endRun.click();
     const endRunDeadline=Date.now()+3000;
     while($('endShop').disabled&&Date.now()<endRunDeadline)await tick();
-    check('Ending a run saves coins once and keeps stage progress',
+    check('Ending a run saves coins once, keeps stage progress and records the visited square',
       !$('endShop').disabled&&$('endt').textContent==='Run ended'&&$('next').hidden&&
-      JSON.stringify(JSON.parse(localStorage.getItem(saveKey)))===JSON.stringify({...expected,coins:27}));
+      JSON.stringify(JSON.parse(localStorage.getItem(saveKey)))===JSON.stringify({...expected,coins:27,travelNotes:['melaka/square']}));
     resultsApi.newGame('rempit',1);
     for(const reason of ['boss','raid']){
       const battle=resultsApi.G;
@@ -1070,7 +1316,13 @@ run.onclick=async()=>{
     check('Insufficient funds preserves the save',JSON.stringify(saved())===JSON.stringify(before));
     evidence.result='PASS';
   }catch(error){evidence.result='FAIL';evidence.errors.push(error.message)}
-  finally{restoreConsole();if(originalSave===null)localStorage.removeItem(saveKey);else localStorage.setItem(saveKey,originalSave);report.textContent=JSON.stringify(evidence,null,2);run.disabled=false;document.querySelector('#download').disabled=false}
+  finally{
+    restoreConsole();
+    if(originalSave===null)localStorage.removeItem(saveKey);else localStorage.setItem(saveKey,originalSave);
+    if(originalMode===null)localStorage.removeItem(modeKey);else localStorage.setItem(modeKey,originalMode);
+    if(originalLayout===null)localStorage.removeItem(touchLayoutKey);else localStorage.setItem(touchLayoutKey,originalLayout);
+    report.textContent=JSON.stringify(evidence,null,2);run.disabled=false;document.querySelector('#download').disabled=false;
+  }
 };
 document.querySelector('#download').onclick=()=>{
   const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(evidence,null,2)],{type:'application/json'}));

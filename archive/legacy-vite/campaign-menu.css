@@ -20,7 +20,7 @@
 .map-label.water{color:#9bc7c1;font:italic clamp(10px,1.1vw,17px)/1.1 var(--serif);letter-spacing:.12em;text-transform:none}
 .atlas-pin{display:flex;align-items:center;gap:6px;transform:translate(10px,-50%);padding:5px 9px;background:#122720ed;border:1px solid #d7bc81;color:#ffe5a2;font:600 12px/1.1 var(--ui);z-index:1}
 .atlas-panel::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 5px #c5b98b19;background:linear-gradient(180deg,#0a201df5 0, #0d28238a 9%, transparent 24%, transparent 77%,#0a2222e6 100%);z-index:1}
-.atlas-map-heading,.compass-rose,.atlas-dock{position:absolute;z-index:2}.atlas-map-heading{left:clamp(17px,3vw,48px);top:clamp(19px,3vw,48px)}
+.atlas-map-heading{position:absolute;z-index:2}.atlas-map-heading{left:clamp(17px,3vw,48px);top:clamp(19px,3vw,48px)}
 .menu-label{font:600 10px/1.4 var(--ui);text-transform:uppercase;letter-spacing:.16em;color:var(--brass)}
 .atlas-map-heading h2{font:500 clamp(30px,3.7vw,62px)/1.12 var(--display);margin:5px 0 0;color:#fff1ce;text-shadow:0 2px 12px #132c27}
 .atlas-panel{--west-ink:#f2ce83;--east-ink:#86e1d3;--map-ink:#fff1ce;--map-plate:#102824ed}
@@ -80,10 +80,6 @@
 .atlas-stage:disabled{opacity:.65}
 .atlas-stage:disabled::before{border-style:dashed}
 .atlas-panel button:focus-visible{outline:2px solid var(--map-ink);outline-offset:2px}
-.compass-rose{top:20px;right:18px;min-width:48px;min-height:52px;text-align:center;font:10px var(--ui);color:#ead5a9;border:0;border-radius:4px;background:#11272370}.compass-rose span{display:block;font:600 12px var(--serif)}.compass-rose:hover{background:#112723d9}
-.compass-rose i{display:block;position:relative;width:26px;height:26px;border:1px solid #dbca9780;border-radius:50%;margin:4px auto}
-.compass-rose i::after{content:'';position:absolute;inset:-5px 6px;background:linear-gradient(90deg,#a49469 50%,#f5d497 50%);clip-path:polygon(50% 0,90% 70%,50% 58%,10% 70%)}
-.atlas-dock{bottom:0;left:0;right:0;padding:20px clamp(15px,2.5vw,40px);display:flex;align-items:end;justify-content:space-between;gap:12px}
 .atlas-readout h3{font:500 clamp(23px,2.5vw,42px)/1 var(--display);margin:5px 0;color:#fff2cd}
 #atlasCountry{font-size:13px;color:#d4e2d6}.atlas-controls{gap:0;flex-shrink:0}.atlas-controls button{border-radius:0;background:#112926f5}
 .atlas-controls button+button{border-left:0}.atlas-controls button:disabled{color:#8aa09a}.atlas-controls button:first-child,.atlas-controls button:last-child{min-width:44px;font:22px/1 var(--serif)}
@@ -118,7 +114,8 @@
   --angle:calc(var(--slot) + var(--lineup-angle));--depth:calc((1 + cos(var(--angle))) / 2);
   --front:clamp(0,calc((var(--depth) - .70) / .30),1);
   position:absolute;left:calc(50% + 44% * sin(var(--angle)));top:calc(58% + 40% * var(--front));
-  width:max(44px,calc(var(--figure) * (.48 + .52 * var(--front))));aspect-ratio:1;
+  --sprite-size:calc(var(--figure) * (.43 + .57 * var(--front)));
+  width:max(44px,min(var(--sprite-size),35%));height:var(--sprite-size);
   transform:translate(-50%,-100%);z-index:calc(100 * var(--depth));opacity:clamp(0,calc((var(--depth) - .61) * 4),calc(.45 + .55 * var(--front)));
   border:0;background:transparent;padding:0;cursor:pointer;
 }
@@ -130,8 +127,9 @@
   .hero[aria-pressed=true]::before{translate:0 calc(-1 * clamp(0px,(100cqh - var(--figure) - 24px) / 3,64px))}
 }
 .hero::after{content:'';position:absolute;left:22%;right:22%;bottom:1%;height:7%;border-radius:50%;background:#081f1bbb;transform:rotate(-4deg)}
-.hero i{position:absolute;inset:0;z-index:1;background-image:url('assets/survivor-idles.webp');background-size:400% 300%;background-position:var(--portrait);background-repeat:no-repeat;pointer-events:none}
-.hero-preview{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none}
+.hero i{position:absolute;z-index:1;background-image:url('assets/survivor-idles.webp');background-size:400% 300%;background-position:var(--portrait);background-repeat:no-repeat;pointer-events:none}
+.hero-preview{position:absolute;z-index:1;pointer-events:none}
+.hero :is(i,.hero-preview){bottom:0;left:50%;translate:-50% 0;width:var(--sprite-size);height:100%}
 .hero[aria-pressed=true] :is(i,.hero-preview){scale:1.25;transform-origin:50% 96%}
 #heroPreviewToggle{
   position:absolute;right:4px;top:2px;z-index:2;width:44px;height:44px;
@@ -151,23 +149,29 @@
 #unlockHero:disabled{opacity:.65}
 .lineup-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #heroSkills{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;border-top:1px solid var(--rule);padding-top:10px}
-#heroTrait{border-left:2px solid var(--hero-accent);padding-left:10px}
+#heroTrait{display:flex;align-items:center;gap:8px;border-left:2px solid var(--hero-accent);padding-left:10px}
 .ability{min-width:0;min-height:45px;display:grid;align-content:start;justify-items:center;gap:5px;position:relative;background:transparent;border:1px solid transparent;border-radius:3px;padding:1px;text-align:center}
-.ability-art,.ability-art.basic{width:43px;height:43px;border:1px solid #b6aa7980;border-radius:3px;background-image:url('assets/ability-icons.webp');background-size:400% 500%;background-position:var(--icon-col) var(--icon-row)}
-.ability-art.basic{background-image:url('assets/survivor-idles.webp');background-color:#263d35;background-size:400% 300%;background-position:var(--portrait);transform:none}
-.ability kbd{position:absolute;top:27px;left:50%;transform:translateX(-50%);background:#0f2221eb;color:#ffe4a2;padding:0 3px;font-size:9px}
+.ability-plate{position:relative;width:min(58px,100%);aspect-ratio:1}
+.ability-art{position:absolute;inset:0;border:1px solid #b6aa7980;border-radius:3px}
+.ability kbd{position:absolute;bottom:3px;left:3px;background:#0f2221eb;color:#ffe4a2;padding:0 3px;font-size:9px}
 .ability strong{font:500 11px/1.25 var(--ui)}.ability[aria-expanded=true]{border-color:var(--brass);background:#203832}
 #menuSkillDescription{padding:9px 12px;background:#102522;border-left:2px solid var(--brass);font-size:13px;line-height:1.45;color:#d3ded4}
+#menuSkillEvolution,#menuSkillPaths{margin-top:8px}
+#menuSkillPaths summary{color:#f6daad;cursor:pointer}
+#menuSkillPaths dl{display:grid;gap:6px;margin:8px 0 0}
+#menuSkillPaths dt{color:#f6daad;font-weight:700}
+#menuSkillPaths dd{margin:0}
+#menuSkillPaths dd span{display:block;margin-top:2px}
 .mission-launch{margin-top:auto;border-top:1px solid var(--rule);padding-block:12px}
 #start{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#e8c88d;border-color:#eed39f;color:#203025;border-radius:3px;box-shadow:inset 0 0 0 3px #d5ad6e;font-family:var(--display);font-size:15px;letter-spacing:.05em}
 #start::after{content:'→';font:22px var(--serif)}#start:hover{background:#f9dca2}
-@media(max-width:920px){.campaign-desk{grid-template-columns:minmax(0,1.1fr) minmax(320px,1fr)}.atlas-dock{flex-wrap:wrap}.atlas-header{min-height:64px}.survivor-sheet{gap:12px}.menu-tools button,.menu-tools summary{padding-inline:10px}}
+@media(max-width:920px){.campaign-desk{grid-template-columns:minmax(0,1.1fr) minmax(320px,1fr)}.atlas-header{min-height:64px}.survivor-sheet{gap:12px}.menu-tools button,.menu-tools summary{padding-inline:10px}}
 @media(max-width:700px){
   .atlas-lobby{padding:0 max(10px,env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
   .atlas-header{gap:6px;min-height:58px}.menu-tools{gap:4px}.menu-coins{margin:0 2px;font-size:10px}.menu-tools button,.menu-tools summary{font-size:11px;padding:5px 7px}.game-brand{font-size:clamp(14px,3.6vw,21px);gap:.24em}.game-brand i{display:none}
-  .campaign-desk{display:block}.atlas-panel{height:clamp(420px,60svh,510px);min-height:0}.atlas-map-heading{top:14px;left:15px}.atlas-map-heading h2{font-size:29px}.compass-rose{right:12px;top:12px}
+  .campaign-desk{display:block}.atlas-panel{height:clamp(420px,60svh,510px);min-height:0}.atlas-map-heading{top:14px;left:15px}.atlas-map-heading h2{font-size:29px}
   .campaign-routes{margin-top:7px}.campaign-routes button{padding-inline:9px;font-size:12px}
-  .atlas-dock{padding:12px;align-items:end;flex-wrap:nowrap}.atlas-readout h3{font-size:22px}.atlas-controls button{padding:4px 6px;font-size:11px}.atlas-readout .menu-label{font-size:8px;letter-spacing:.08em}
+  .atlas-readout h3{font-size:22px}.atlas-controls button{padding:4px 6px;font-size:11px}.atlas-readout .menu-label{font-size:8px;letter-spacing:.08em}
   .mission-sheet{scroll-margin-bottom:calc(68px + env(safe-area-inset-bottom))}
   .mission-desk{border-left:0;border-top:1px solid var(--rule)}.mission-sheet,.survivor-sheet{padding:16px}.mission-launch{position:fixed;bottom:0;left:0;right:0;padding:8px 14px max(8px,env(safe-area-inset-bottom));z-index:3;background:#122824f7}
 }
@@ -181,30 +185,6 @@
 }
 
 @media(max-width:400px){.survivor-picker{--figure:83px;padding-inline:8px}.wheel-controls{gap:2px}}
-
-.roster-abilities .ability-art,.roster-abilities .skill-art{
-  background-color:#294740;background-image:url('assets/roster-skill-icons.webp');
-  background-size:500% 700%;background-position:var(--icon-col) var(--icon-row);background-clip:padding-box
-}
-.nok-abilities .ability:nth-child(2) .ability-art,.nok-abilities #sk1 .skill-art{
-  background: #422723 url('assets/nok-flying-knee.webp') center / cover no-repeat;
-}
-.lia-shadow-abilities .ability-art,.lia-shadow-abilities .skill-art{
-  background-image:url('assets/lia-shadow-icons.svg?no-inline');background-size:500% 100%
-}
-.pag-pag-abilities .ability-art,.pag-pag-abilities .skill-art{
-  background-image:url('assets/pag-pag-icons.webp?no-inline');background-size:500% 100%
-}
-.mingun-abilities .ability-art,.mingun-abilities .sk .skill-art{
-  background-image:url('assets/mingun-icons.webp');background-size:500% 100%;
-  background-position:var(--icon-col) 0;
-}
-.gold-sultan-abilities .ability-art,.gold-sultan-abilities .sk .skill-art{
-  background-image:url('assets/gold-sultan-icons.webp');background-size:500% 100%;
-  background-position:var(--icon-col) 0;
-}
-
-
 
 #lastUpdated { display: block; margin-top: 3px; font-size: 11px; color: #e3be79; }
 #patchNotes {
@@ -253,8 +233,6 @@
 #allRandom[aria-pressed="true"]{background:#e9bf68;color:#26261d;border-color:#f2d893}
 #practiceStart{flex:none;min-height:44px;padding:2px 10px;border:1px solid var(--rule);border-radius:3px;background:transparent;color:#e8dcc0;font-size:11px;letter-spacing:.04em;white-space:nowrap}
 #practiceStart:hover:not(:disabled){border-color:var(--brass);color:#ffe2a2}
-.ability-art,.ability-art.basic{width:58px;height:58px}
-.ability kbd{top:42px}
 
 .phone-action,#summaryPortrait{display:none}
 @media(max-width:700px),(max-width:940px) and (max-height:520px){
@@ -308,8 +286,6 @@
   .survivor-picker{flex:1;display:flex;flex-direction:column;justify-content:center}
   /* Size containment zeroes the wheel's own height, so the floor is explicit. */
   #heroWheel{flex:1;height:auto;min-height:calc(var(--figure) + 24px);container-type:size}
-  /* The lineup grows into spare height; 220px keeps the 176px sprite cells near native size. */
-  #heroes{inset:50% 0 auto;height:calc(var(--figure) + 24px);translate:0 -50%;--figure:clamp(82px,100cqh - 24px,min(220px,26cqw))}
 }
 /* Large monitors: scale the briefing column rather than stranding 13px text in a tall panel. */
 @media(min-width:2400px) and (min-height:1300px){.mission-desk{zoom:1.3}}
@@ -323,6 +299,11 @@
   }
   #menu:not([data-picker]) .mission-actions{width:100%}
   #menu:not([data-picker]) .survivor-sheet{flex:none}
+}
+@media(max-width:700px) and (max-height:700px){
+  #menu:not([data-picker]) .mission-sheet,
+  #menu:not([data-picker]) .survivor-sheet{padding-block:8px}
+  #menu:not([data-picker]) #stageInfo{margin-block:4px 6px}
 }
 /* Tall phones have room for the briefing facts and the skill strip; short ones keep stage, survivor and launch in view. */
 @media(min-width:360px) and (max-width:700px) and (min-height:800px){
@@ -340,5 +321,60 @@
   #menu[data-picker=survivor] .mission-desk{flex:1}
   #menu[data-picker=survivor] .survivor-picker{flex:1;display:flex;flex-direction:column;justify-content:center}
   #menu[data-picker=survivor] #heroWheel{flex:1;height:auto;min-height:calc(var(--figure) + 24px);container-type:size}
-  #menu[data-picker=survivor] #heroes{inset:50% 0 auto;height:calc(var(--figure) + 24px);translate:0 -50%;--figure:clamp(82px,100cqh - 24px,min(220px,30cqw))}
 }
+
+/* Reserve headroom for the enlarged foreground portrait and its skill preview. */
+#heroWheel{overflow:clip}
+#heroes{
+  --figure:clamp(76px,min(51cqw,78cqh),440px);
+  inset:51% 0 auto;height:calc(var(--figure) * 1.22);translate:0 -50%
+}
+
+/* The postcard and lineup carry the selection. Their disclosures hold the reading. */
+.stage-cover {
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;
+  min-height:clamp(152px,26svh,300px);padding:clamp(16px,2vw,32px);
+  background:linear-gradient(0deg,#0e2423f5,#10272399 32%,transparent 74%),var(--stage-art) center 42% / cover;
+}
+.stage-cover h2{font-size:clamp(36px,4vw,64px);line-height:1.04;margin:5px 0}
+.stage-cover .menu-label{color:#ffe4ac;text-shadow:0 1px 4px #13241e}
+.mission-sheet{padding:0;background:#162c29}
+.lobby-details{min-width:0;color:#e9e2cc}
+.lobby-details summary{
+  display:flex;align-items:center;gap:10px;min-height:44px;padding:8px clamp(14px,2vw,28px);
+  list-style:none;cursor:pointer;font:600 14px/1.35 var(--ui);
+}
+.lobby-details summary::-webkit-details-marker{display:none}
+.lobby-details summary::after{content:'+';margin-left:auto;color:var(--brass);font-size:20px}
+.lobby-details[open]>summary::after{content:'−'}
+.lobby-details summary:hover{background:#29423b}
+.lobby-details summary:focus-visible{outline:2px solid var(--brass);outline-offset:-3px}
+.brief-body{padding:4px clamp(14px,2vw,28px) 16px}
+#continueExpedition{margin-top:10px}
+.veteran-badge{display:none;color:var(--brass);font-size:12px}
+.mission-sheet:has(#veteranChallenge:checked) .veteran-badge{display:inline}
+.survivor-sheet{padding:0;gap:0}
+.survivor-picker{border:0;border-radius:0;padding:16px}
+#survivorAbilities{border-top:1px solid var(--rule)}
+#survivorAbilities[open]{padding-bottom:12px}
+#survivorAbilities :is(#heroTrait,#heroSkills,#menuSkillDescription){margin:8px 16px}
+#survivorAbilities #heroTitle{text-align:center;margin-top:6px}
+#heroSkills{border:0;padding-top:0}
+.menu-tools .menu-settings summary{flex-direction:row;gap:6px}
+#survivorAbilities #practiceStart{margin:4px 16px 0}
+.mission-launch{align-items:stretch;background:#112825}
+.mission-launch #start{min-height:48px}
+@media(max-width:700px),(max-width:940px) and (max-height:520px){
+  #menu:not([data-picker]) .mission-sheet{padding:0;background:#162c29;align-items:stretch}
+  #menu:not([data-picker]) .stage-cover{flex:1;min-height:135px;padding:16px}
+  #menu:not([data-picker]) :is(#missionBrief,#survivorAbilities){display:none}
+  #menu:not([data-picker]) .survivor-sheet{padding:0}
+  #menu:not([data-picker]) .survivor-picker{grid-template-columns:clamp(70px,23vw,108px) minmax(0,1fr);padding:14px 18px}
+  #menu:not([data-picker]) #summaryPortrait{grid-row:1 / span 4}
+  #changeStage,#changeSurvivor{background:#102b29d9;border-color:#d0c59d88}
+  #menu[data-picker=stage] .mission-sheet{padding:0}
+  #menu[data-picker=stage] .stage-cover{min-height:110px}
+  #menu[data-picker=survivor] .survivor-sheet{padding:0}
+  #pickerDone{margin-bottom:6px}
+}
+.menu-settings-panel{max-height:calc(100dvh - 70px);overflow-y:auto;overscroll-behavior:contain}

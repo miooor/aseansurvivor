@@ -6,6 +6,9 @@ import {GROUND_DEPTH} from './SpellRibbons';
 
 const AMBER=0xf5aa52;
 
+type Emitter = {actor:SceneryActor;phase:number};
+export type SceneryView = (x:number,y:number,width:number,height:number)=>boolean;
+
 function hazeTexture(){
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=64;
@@ -21,8 +24,8 @@ function hazeTexture(){
 export class StageAtmosphere{
   readonly group=new THREE.Group();
   private pennants:THREE.Mesh[]=[];
-  private mist:{sprite:THREE.Sprite;x:number;y:number;z:number;phase:number}[]=[];
-  private lamps:{sprite:THREE.Sprite;phase:number}[]=[];
+  private mist:(Emitter&{sprites:THREE.Sprite[];x:number;y:number;z:number})[]=[];
+  private lamps:(Emitter&{sprite:THREE.Sprite})[]=[];
   private haze=hazeTexture();
 
   constructor(world:World,scenery:readonly SceneryActor[]){
@@ -61,32 +64,38 @@ export class StageAtmosphere{
     if(!this.pennants.length){wood.dispose();cable.dispose()}
 
     for(const actor of scenery){
-      if(!actor.emitter)continue;
-      const base=world.elevationAt(actor.x,actor.y),z=actor.y*GROUND_DEPTH;
-      if(actor.emitter==='lantern'){
+      const source=actor.emitter;
+      if(!source)continue;
+      const phase=actor.x*.043+actor.y*.027;
+      const x=actor.x+actor.width*(source.u-(actor.originX??.5));
+      // In the 45-degree view, equal height and depth offsets bring an
+      // emitter forward of the sprite without moving its painted attachment.
+      const y=world.elevationAt(actor.x,actor.y)+actor.height*(source.v+actor.originY-1)*GROUND_DEPTH+24;
+      const z=actor.y*GROUND_DEPTH+24;
+      if(source.kind==='lantern'){
         const sprite=new THREE.Sprite(new THREE.SpriteMaterial({
           map:this.haze,color:AMBER,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
         }));
         sprite.renderOrder=22;
-        sprite.position.set(actor.x+actor.width*.31,base+actor.height*.71*GROUND_DEPTH,z+24);
-        sprite.scale.setScalar(actor.width*.37);
+        sprite.position.set(x,y,z);
+        sprite.scale.setScalar(actor.width*.36);
         this.group.add(sprite);
-        this.lamps.push({sprite,phase:actor.x*.043});
+        this.lamps.push({actor,sprite,phase});
       }else{
-        for(let n=0;n<3;n++){
+        const sprites=Array.from({length:3},()=>{
           const sprite=new THREE.Sprite(new THREE.SpriteMaterial({
             map:this.haze,color:0xe0dac0,transparent:true,depthWrite:false
           }));
           sprite.renderOrder=22;
           this.group.add(sprite);
-          this.mist.push({sprite,x:actor.x+actor.width*.10,y:base+actor.height*.56*GROUND_DEPTH,
-            z:z+25,phase:(n/3+Math.abs(actor.x)*.002)%1});
-        }
+          return sprite;
+        });
+        this.mist.push({actor,sprites,x,y,z,phase:phase-Math.floor(phase)});
       }
     }
   }
 
-  draw(time:number,reduced:boolean,raid:boolean){
+  draw(time:number,reduced:boolean,raid:boolean,inView?:SceneryView){
     this.group.visible=!raid;
     if(raid)return;
     const t=reduced?0:time;
@@ -95,12 +104,21 @@ export class StageAtmosphere{
       flag.rotation.y=.20*Math.cos(t*1.7+index*.58);
       flag.rotation.z=.13*Math.sin(t*1.4+index*.25);
     }
-    for(const {sprite,phase} of this.lamps)sprite.material.opacity=.31+.055*Math.sin(phase+t*1.8);
-    for(const {sprite,x,y,z,phase} of this.mist){
-      const step=(t*.34+phase)%1;
-      sprite.position.set(x+24*step*step,y+step*67,z);
-      sprite.scale.set(12+step*39,18+step*33,1);
-      sprite.material.opacity=.22*Math.sin(Math.PI*step);
+    for(const {actor,sprite,phase} of this.lamps){
+      sprite.visible=inView?.(actor.x,actor.y,actor.width,actor.height)??true;
+      if(sprite.visible)sprite.material.opacity=.30+.085*Math.sin(phase+t*1.8);
+    }
+    for(const {actor,sprites,x,y,z,phase} of this.mist){
+      const visible=inView?.(actor.x,actor.y,actor.width+30,actor.height+90)??true;
+      for(let n=0;n<sprites.length;n++){
+        const sprite=sprites[n];
+        sprite.visible=visible;
+        if(!visible)continue;
+        const step=(t*.45+phase+n/sprites.length)%1;
+        sprite.position.set(x+25*step*step,y+step*69,z);
+        sprite.scale.set(10+step*34,14+step*29,1);
+        sprite.material.opacity=.29*Math.sin(Math.PI*step);
+      }
     }
   }
 

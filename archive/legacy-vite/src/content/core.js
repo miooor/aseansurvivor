@@ -1,4 +1,5 @@
 import {REGIONAL_GHOSTS} from './regional-ghosts.js';
+import {CAMPAIGN_STORY} from './campaign-story.js';
 import {waveSpecialists} from './wave-monsters.js';
 
 export const LEVEL_UP_HEAL=.25;
@@ -26,7 +27,7 @@ export const STAGES=[
   const folkloreWeights=Object.fromEntries(folklore.map(id=>[id,FOLKLORE_WAVE_WEIGHT/folklore.length]));
   const specialists=waveSpecialists(stage.id);
   const specialistWeights=Object.fromEntries(Object.entries(specialists).map(([id,{weight}])=>[id,weight]));
-  return {...stage,ghosts:{...ghosts,...folkloreWeights,...specialistWeights},folklore:arrivals,waveSpecialists:specialists};
+  return {...stage,story:CAMPAIGN_STORY[stage.id],ghosts:{...ghosts,...folkloreWeights,...specialistWeights},folklore:arrivals,waveSpecialists:specialists};
 });
 
 const regionalIntroductions=Object.fromEntries(Object.entries(REGIONAL_GHOSTS)
@@ -64,47 +65,85 @@ export const EVOS={
   ustaz:[
     {i:0,item:'pelita',name:'Nur Purnama',d:'Every third cast also bursts bolts in 8 directions.'},
     {i:1,item:'kopi',name:'Fajar Penuh',d:'Cahaya Fajar lights a full circle around you.'},
-    {i:2,item:'nasi',name:'Sheltering Orbit',d:'Bead hits slow ghosts for 1 second.'}
+    {i:2,item:'nasi',name:'Sheltering Orbit',d:'Bead hits slow ghosts for 1 second.'},
+    {i:3,item:'sambal',name:'Ember Relief',d:'Up to three burning ghosts struck by Seruan flare, damaging their neighbors once per cast.'},
+    {i:4,item:'kemboja',name:'Lantern Vigil',d:'While you stand inside Benteng Doa, a pulse each second damages and slows ghosts beyond the rim.'}
   ],
   rempit:[
     {i:0,item:'sambal',name:'Spanar Berapi',d:'Spanners burn ghosts and bounce 2 more times.'},
     {i:1,item:'teh',name:'Wheelie Kilat',d:'Longer dash that always leaves a fire trail.'},
-    {i:2,item:'sambal',name:'Banked Cinders',d:'Exhaust patches grow 50% wider and burn for 1 extra second.'}
+    {i:2,item:'sambal',name:'Banked Cinders',d:'Exhaust patches grow 50% wider and burn for 1 extra second.'},
+    {i:3,item:'guli',name:'Backfire',d:'Ignited exhaust makes ghosts flee for at least 3 seconds, even beyond the horn’s reach.'},
+    {i:4,item:'pelita',name:'Slipstream Slam',d:'The first ram against each ghost sends a shockwave that damages and pushes nearby ghosts.'}
   ],
   nok:[
-    {i:0,item:'sambal',name:'Mae Mai Khao',d:'Every third strike is a knee: triple damage and a short stun.'},
+    {i:0,item:'sambal',name:'Mae Mai Khao',d:'Every third strike hits for triple damage and briefly stuns ordinary ghosts, whether you throw a wave or strike up close.'},
     {i:1,item:'teh',name:'Ember Flying Knee Phayu',d:'Ember Flying Knee also sends a storm wave far down the line.'},
-    {i:2,item:'kopi',name:'Return to Guard',d:'Landing Turning Elbow cuts 2 seconds from Ember Flying Knee’s cooldown, once per sweep.'}
+    {i:2,item:'kopi',name:'Return to Guard',d:'The first hit of each Cyclone Kick cuts 2 seconds from Ember Flying Knee’s cooldown.'},
+    {i:3,item:'nasi',name:'Cyclone Follow-Through',d:'Land Triple Knee’s third arc to ready Cyclone Kick immediately.'},
+    {i:4,item:'pelita',name:'Twin Skyfall',d:'Taking off for Hanuman Skyfall also damages and briefly stuns ghosts around the launch point.'}
   ],
   lan:[
     {i:0,item:'kemboja',name:'Phoenix Puppet',d:'The puppet bursts in a spin where it turns around.'},
     {i:1,item:'kopi',name:'Golden Dragon',d:'The dragon turns around and charges back for a second pass.'},
-    {i:2,item:'pelita',name:'River Chorus',d:'Guard strikes soak their target for 1.5 seconds, setting up the next ripple.'}
+    {i:2,item:'pelita',name:'River Chorus',d:'Guard strikes soak their target for 1.5 seconds, setting up the next ripple.'},
+    {i:3,item:'guli',name:'Undertow',d:'Flood the Stage pulls in ghosts that are already soaked and pushes dry ghosts away.'},
+    {i:4,item:'nasi',name:'Troupe Encore',d:'Up to once a second, a rain strike echoes at the feet of a guard within 180 units of its target.'}
   ],
   sari:[
-    {i:0,item:'pelita',name:'Kris Pusaka',d:'Throw one extra heirloom kris in each volley.'},
+    {i:0,item:'pelita',name:'Kris Pusaka',d:'Add an heirloom keris to each attack and deal 15% more basic hit damage.'},
     {i:2,item:'teh',name:'Raungan Harimau',d:'Afterimage blasts are 40% bigger and make ghosts flee.'},
-    {i:1,item:'sambal',name:'Echo Crescent',d:'Tiger Afterstep echoes detonated by the kick deal 50% more blast damage.'}
+    {i:1,item:'sambal',name:'Echo Crescent',d:'Tiger Afterstep echoes detonated by the kick deal 50% more blast damage.'},
+    {i:3,item:'nasi',name:'Sash Wake',d:'Sash Reversal sends out a burst at the moved fighter’s landing point, damaging and pushing nearby ghosts.'},
+    {i:4,item:'kemboja',name:'Tempest Echo',d:'The first four dives that hit regular ghosts leave explosive echoes at their impact points. Catch them with Crescent Reap to set them off early.'}
   ],
   asha:[
-    {i:1,item:'kopi',name:'Queue Jumper',d:'Q immediately charges the closest uncharged chope it lands.'}
+    {i:1,item:'kopi',name:'Queue Jumper',d:'Q immediately charges the closest uncharged chope it lands.'},
+    {i:0,item:'guli',name:'Double Stamp',d:'Charging a chope with a voucher also charges one other uncharged chope within 140 units, once per volley.'},
+    {i:2,item:'kemboja',name:'Store Credit',d:'Receipts chope surviving ghosts for 6 seconds if there’s room.'},
+    {i:3,item:'teh',name:'Complaint Hotline',d:'Fire a second cone 150 units behind you at half damage. Each ghost can be hit once.'},
+    {i:4,item:'sambal',name:'Final Markdown',d:'The final sale tick fills open chope slots with the nearest surviving ghosts hit and charges them immediately.'}
   ],
   mira:[
-    {i:2,item:'kemboja',name:'One More Bowl',d:'Serving at least one portion widens Pagpag Salo-Salo from 110 to 190 units.'}
+    {i:2,item:'kemboja',name:'One More Bowl',d:'Serving at least one portion widens Pagpag Salo-Salo from 110 to 190 units.'},
+    {i:0,item:'sambal',name:'Seasoned Wok',d:'Catch at least two ghosts in the wok’s melee arc to bank one hot portion.'},
+    {i:1,item:'pelita',name:'Side Order',d:'The lid’s first hit ricochets to a ghost outside the lane within 135 units, dealing half damage and banking another portion.'},
+    {i:3,item:'nasi',name:'Pressure Lid',d:'The first blow you block also vents steam within 65 units, pushing ghosts away and dealing the guard’s base hit damage.'},
+    {i:4,item:'kopi',name:'Rolling Service',d:'The cart vents at the midpoint as well as the end. The first valve burst that hits banks one hot portion.'}
   ],
   dani:[
-    {i:2,item:'pelita',name:'Lasting Gold',d:'Gold Dust lasts 2 seconds longer.'}
+    {i:2,item:'pelita',name:'Lasting Gold',d:'Gold Dust lasts 2 seconds longer.'},
+    {i:0,item:'teh',name:'Drive Rivet',d:'While moving, fire one extra short-range rivet along your movement at half damage.'},
+    {i:1,item:'sambal',name:'Foundry Sweep',d:'The last spin pushes ordinary ghosts outward on their first hit that turn.'},
+    {i:3,item:'kemboja',name:'Coin Magnet',d:'The first wave pulls ordinary ghosts it hits toward the centre of the rain.'},
+    {i:4,item:'kopi',name:'Crossfire Ingots',d:'Every fifth bar fires two short-range side bars at half damage. Each side bar hits one ghost.'}
   ],
   vanna:[
-    {i:3,item:'guli',name:'Long Thread',d:'Foldstep’s familiar strikes 50% farther.'}
+    {i:3,item:'guli',name:'Long Thread',d:'Foldstep’s familiar strikes 50% farther.'},
+    {i:0,item:'teh',name:'Needlework',d:'Silk Needle hits keep existing stitches alive for at least 2 more seconds and briefly slow ordinary ghosts.'},
+    {i:1,item:'sambal',name:'Fraying Cut',d:'The first three stitched ghosts hit can each send a half-damage thread to a different visible foe outside the lane within 110 units.'},
+    {i:2,item:'kemboja',name:'Long Shuttle',d:'Running Stitch can link five distinct ghosts instead of three.'},
+    {i:4,item:'kopi',name:'Warp and Weft',d:'When Silk Loom unravels, surviving captives remain stitched for 4 seconds.'}
   ],
   keo:[
-    {i:2,item:'sambal',name:'Five-Reed Chord',d:'A timed Triple Overtone adds two outer bolts with the same timing bonus.'}
+    {i:2,item:'sambal',name:'Five-Reed Chord',d:'A timed Triple Overtone adds two outer bolts with the same timing bonus.'},
+    {i:0,item:'pelita',name:'Sustained Reed',d:'Reed Notes fired during the timing window pierce one extra foe without spending the measure.'},
+    {i:1,item:'teh',name:'Open Chord',d:'A timed Bass Breaker widens from a 70° to a 120° cone.'},
+    {i:3,item:'kopi',name:'Far Breath',d:'A timed Held Breath leaves a 220-unit afterpulse at the cast spot. It lands after 0.45 s for half damage.'},
+    {i:4,item:'kemboja',name:'Countermelody',d:'Each redirected echo also lands for half its original damage at its starting position.'}
   ],
   nadi:[
-    {i:3,item:'kopi',name:'Unbroken Stillness',d:'Still Palm lasts 3 seconds or until it counters the first hit.'}
+    {i:3,item:'kopi',name:'Unbroken Stillness',d:'Still Palm’s protective circle lasts 3 seconds.'},
+    {i:0,item:'kemboja',name:'Remembered Path',d:'At full Recall, each Buddha Palm pierces one extra foe without spending Recall.'},
+    {i:1,item:'teh',name:'Resounding Palms',d:'Every third beat of Thousand Palms expands from 105 to 155 units.'},
+    {i:2,item:'pelita',name:'Backflow',d:'A full-Recall Hand of Buddha sends a second wave behind you for half the empowered wave damage.'},
+    {i:4,item:'guli',name:'Returning Lotus',d:'Steering Buddha Lotus with full Recall lets it immediately hit foes again.'}
   ],
   lia:[
-    {i:2,item:'teh',name:'Long Shadow',d:'Shadowstep reaches 280 units instead of 210.'}
+    {i:2,item:'teh',name:'Long Shadow',d:'Shadowstep reaches 280 units instead of 210.'},
+    {i:0,item:'guli',name:'Smoke Needle',d:'Dusk Knives thrown while standing in Shadowstep’s smoke pierce one extra foe.'},
+    {i:1,item:'pelita',name:'Twin Crescent',d:'Breaking concealment with Crescent Cut sends a second cut in the same direction from your smoke for half damage.'},
+    {i:3,item:'kopi',name:'Smoke Wheel',d:'Blade Wheel also spins at your smoke for half damage and the same slow. Each foe takes one hit.'},
+    {i:4,item:'sambal',name:'Midnight Circuit',d:'Midnight Hunt seeks untouched foes first. Hit three different foes to earn a fourth strike.'}
   ],
 };

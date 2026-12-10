@@ -1,11 +1,10 @@
-.atlas-panel .terrain-entry,.atlas-panel .terrain-regions,.atlas-panel .terrain-tools {
+.atlas-panel .terrain-regions,.atlas-panel .terrain-tools {
   position:absolute;z-index:3;
 }
-.atlas-panel .terrain-entry,.atlas-panel .terrain-regions button,.atlas-panel .terrain-tools button {
+.atlas-panel .terrain-regions button,.atlas-panel .terrain-tools button {
   min-height:44px;padding:6px 12px;border:1px solid var(--rule);border-radius:3px;
   background:#112926f5;color:#f4ead3;font:600 13px var(--ui);cursor:pointer;
 }
-.atlas-panel .terrain-entry {right:16px;top:87px}
 .atlas-panel .terrain-tools,.atlas-panel .terrain-regions {display:none;gap:6px}
 .atlas-panel .terrain-regions {top:16px;left:16px}
 .atlas-panel .terrain-tools {bottom:max(16px,calc(100% - 100svh + 100px));left:16px;right:16px;justify-content:space-between}
@@ -15,7 +14,7 @@
 #atlasView[data-exploring=true] {touch-action:none;cursor:grab}
 #atlasView[data-exploring=true]:active {cursor:grabbing}
 #atlasView[data-exploring=true]:focus-visible {outline:2px solid var(--brass);outline-offset:-4px}
-#atlasView[data-exploring=true] ~ :is(.atlas-map-heading,.compass-rose,.atlas-dock,.terrain-entry),
+#atlasView[data-exploring=true] ~ :is(.atlas-map-heading,.atlas-tools),
 #atlasView[data-exploring=true] :is(.atlas-stage,.map-label,.atlas-pin) {display:none}
 #atlasView[data-exploring=true] ~ :is(.terrain-tools,.terrain-regions) {display:flex}
 #atlasView .terrain-state {
@@ -26,7 +25,28 @@
 #atlasView .terrain-state[hidden] {display:none}
 #atlasView .terrain-state img {width:26px;height:13px;object-fit:contain}
 @media(max-width:700px){
-  .atlas-panel .terrain-entry {top:72px;right:12px;font-size:11px;padding-inline:8px}
   .atlas-panel .terrain-regions {top:12px;left:12px}
   .atlas-panel .terrain-tools {bottom:12px;left:12px;right:12px}
 }
+
+.atlas-tools{position:absolute;bottom:14px;left:14px;z-index:3;color:#f4ead3}
+.atlas-tools summary,.atlas-tools-panel{
+  background:#102824f5;border:1px solid var(--rule);border-radius:4px;
+}
+.atlas-tools summary{
+  display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 14px;
+  list-style:none;cursor:pointer;font:600 14px var(--ui)
+}
+.atlas-tools summary::-webkit-details-marker{display:none}
+.atlas-tools summary::after{content:'';width:7px;height:7px;border:solid var(--brass);border-width:1.5px 1.5px 0 0;transform:rotate(-45deg)}
+.atlas-tools[open] summary::after{transform:rotate(135deg)}
+.atlas-tools summary:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.atlas-tools-panel{
+  position:absolute;bottom:calc(100% + 6px);left:0;width:min(245px,calc(100vw - 54px));
+  padding:14px;box-shadow:0 8px 22px #08181377
+}
+.atlas-tools-panel .atlas-controls{margin:12px 0 6px}
+.atlas-tools-panel #atlasTour{flex:1}
+.atlas-views{display:grid;grid-template-columns:1fr 1.2fr;gap:6px}
+.atlas-views button{min-height:44px;border:0;border-radius:3px;background:#213c36;color:#f4ead3;font:600 13px var(--ui)}
+.atlas-views button:hover,.atlas-tools summary:hover{background:#2b463e}

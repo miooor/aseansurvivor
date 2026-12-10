@@ -123,3 +123,14 @@ test('a regional offer includes its local reward and two ordinary choices',()=>{
     assert.deepEqual(offer.map(key=>ITEMS[key].quest).filter(Boolean),id==='rescue'?[]:[id]);
   }
 });
+
+test('local residents vary between runs and replay on the same safe footing',async()=>{
+  const {createResidents}=await import('../src/game/locals.js');
+  const world=createWorld('johor');
+  const residents=seed=>createResidents({setup:{seed},stage:{id:'johor'},world});
+  const first=residents(91),second=residents(92);
+  assert.equal(new Set(first.map(person=>person.name)).size,2);
+  assert.deepEqual(first,residents(91));
+  assert.notDeepEqual(first,second);
+  assert.ok([...first,...second].every(person=>person.line&&world.walkable(person.x,person.y,32)));
+});

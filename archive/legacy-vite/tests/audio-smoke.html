@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sound review</title>
 <style>body{background:#102024;color:#eee9dc;font:16px system-ui;margin:24px}button,select{font:inherit;padding:12px;background:#234146;color:white;border:1px solid #79b7ad}iframe{width:100%;height:360px;border:0}pre{white-space:pre-wrap}label{margin-right:12px}</style>
 <h1>Sound review</h1><p>Original synthesized cues for all twelve heroes, gameplay events and per-stage ambience. Run checks, audition any hero and skill, or download the full cue sampler as WAV.</p>
-<button id="run" disabled>Run audio checks</button> <label>Hero <select id="hero"></select></label><label>Skill <select id="skill"><option value="0">Basic</option><option value="1">Q</option><option value="2">E</option><option value="3">F</option><option value="4">Ultimate</option></select></label><button id="play" disabled>Play sound</button> <a id="sample" download="asean-survivor-sounds.wav">Download cue sampler</a> <a id="bgm" download="asean-survivor-bgm.wav">Download BGM sampler</a><pre id="report">Loading game…</pre><iframe id="game" title="Audio game under test" src="../index.html"></iframe>
+<button id="run" disabled>Run audio checks</button> <label>Hero <select id="hero"></select></label><label>Skill <select id="skill"><option value="0">Basic</option><option value="1">Q</option><option value="2">E</option><option value="3">F</option><option value="4">Ultimate</option></select></label><button id="play" disabled>Play sound</button> <a id="sample" download="asean-survivor-sounds.wav">Download cue sampler</a> <a id="bgm" download="asean-survivor-bgm.wav">Download BGM sampler</a><pre id="report">Loading game…</pre><iframe id="game" title="Audio game under test" src="../index.html?test-art"></iframe>
 <script type="module">
 import {SKILL_SOUNDS,renderSkill} from '../src/game/skill-audio.js';
 import {AMBIENCE,stageProfile,ambientNote,melodyNote,renderMelodyPhrase} from '../src/game/ambient-audio.js';
@@ -9,7 +9,7 @@ import {EVENT_SOUNDS,renderEvent} from '../src/game/event-audio.js';
 const $=id=>document.getElementById(id),frame=$('game');let rt;
 const HEROES=['ustaz','rempit','nok','lan','sari','asha','mira','dani','vanna','keo','nadi','lia'];
 const NAMES={ustaz:'Fadli',rempit:'Kama',nok:'Nok',lan:'Lan',sari:'Sari',asha:'Auntie Karen',mira:'Captain "Pag Pag" Garcia',dani:'The Gold Sultan',vanna:'Vanna',keo:'Keo',nadi:'Nadi',lia:'Lia'};
-const TARGETED_SLOTS={asha:2,vanna:2,dani:3,lia:4};
+const TARGETED_SLOTS={sari:3,asha:2,vanna:2,dani:3,lia:4};
 $('hero').innerHTML=HEROES.map(id=>`<option value="${id}">${NAMES[id]}</option>`).join('');
 const ready=setInterval(()=>{rt=frame.contentWindow.__asean;if(rt){clearInterval(ready);$('run').disabled=$('play').disabled=false;$('report').textContent='Ready.'}},100);
 function startSkillTrial(hero,slot){
@@ -48,6 +48,16 @@ const before=rt.audio.playCount;rt.tryCast(slot);check(hero+' '+slot+' rejected 
 rt.togglePause();check(hero+' '+slot+' pause clears sound tails',rt.audio.voices.size===0);
 }
 }
+startSkillTrial('sari',4);
+const tempest=rt.G,target=rt.makeGhost('pocong',tempest.p.x+150,tempest.p.y);
+Object.assign(target,{hp:1000,maxHp:1000,spd:0,stun:999});
+const previousCues=rt.audio.cueCount;
+rt.tryCast(4);
+for(let i=0;i<40&&rt.audio.lastEvent!=='sari-keris-impact';i++)rt.scene.update(0,32);
+check('A live Keris Tempest contact plays its impact sound',target.hp<1000&&
+  rt.audio.cueCount>previousCues&&rt.audio.lastEvent==='sari-keris-impact');
+rt.togglePause();
+check('Pausing Keris Tempest clears impact audio',rt.audio.cueVoices.size===0);
 rt.audio.setPaused(false);rt.audio.setMuted(true);const before=rt.audio.playCount;rt.audio.play('lan',4);check('Mute prevents new sound',rt.audio.playCount===before&&rt.audio.voices.size===0);rt.audio.setMuted(false);
 rt.audio.play('ustaz',4);const ultimate=[...rt.audio.voices.keys()][0];for(const hero of HEROES)for(let slot=0;slot<4;slot++)rt.audio.play(hero,slot);check('Concurrent sounds are bounded',rt.audio.voices.size===8);check('Ultimate survives ordinary voice stealing',rt.audio.voices.has(ultimate));
 rt.toMenu();check('Returning to menu clears voices',rt.audio.voices.size===0);

@@ -17,7 +17,10 @@ start.disabled=true;start.textContent='Preparing expedition…';
 
 async function boot(){
   const assets=new SpriteAssets();
-  try{await assets.boot()}
+  try{
+    await assets.boot();
+    if(import.meta.env.DEV&&new URLSearchParams(location.search).has('test-art'))await assets.prepareTestArt();
+  }
   catch{start.textContent='Artwork failed to load. Reload to retry.';return}
   let scene:SurvivalScene;
   try{scene=new SurvivalScene(document.getElementById('gameHost')!,assets)}

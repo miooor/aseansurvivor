@@ -4,14 +4,15 @@ import {availableEvolutions, newlyAvailableEvolutions, trackingCue, applyEvoluti
 import {basicHitDamage, barrierHealing, castCooldown, remainingSkillCooldown, basicProjectileCount, dawnPierce, fanReach, exhaustDuration, flybyDuration, hornFear, lanternStun, orbitBeads, rankDamage as rm, spannerBounces} from './skill-ranks.js';
 import {SPECIALIZATIONS} from '../content/specializations.js';
 import {hasPractice,placePracticeTargets,practicePrompt} from './signature-practice.js';
-import {heroArt, menuFlag, menuFrame, menuPortraitPosition} from '../content/hero-art.js';
+import {menuFlag, menuFrame, menuPortraitPosition} from '../content/hero-art.js';
+import {SIGNATURE_ICON_SLOT, skillIconPosition} from '../content/skill-icons.js';
 import {MAX_UPGRADE_RANK, runUpgradeStats, upgradePrice, upgradeRank} from '../content/hero-upgrades';
 import {installAsha} from './heroes/asha.js';
 import {installMira} from './heroes/mira.js';
-import {goldDustBuff,goldSpinMoveMultiplier,installDani} from './heroes/dani.js';
+import {deepGoldLauncher,goldDustBuff,goldSpinMoveMultiplier,installDani} from './heroes/dani.js';
 import {installVanna,isLoomBound,vannaFamiliarIntercept} from './heroes/vanna.js';
 import {installKeo} from './heroes/keo.js';
-import {installNadi} from './heroes/nadi.js';
+import {installNadi,thousandPalmsMoveMultiplier} from './heroes/nadi.js';
 import {installLia,liaShadow,inLiaSmoke,smokeMiss} from './heroes/lia.js';
 import {installHeroWheel} from '../ui/hero-wheel';
 import {installRunResults, renderRunStats} from '../ui/run-results';
@@ -20,6 +21,7 @@ import {installHunt} from './hunt.js';
 import {installCharms} from './charms.js';
 import {installWard} from './ward.js';
 import {equipmentCastRank,equipmentWalkMultiplier,incomingEquipmentMultiplier,installEquipment} from './equipment.js';
+import {createResidents,installConversations} from './locals.js';
 import {installEncounters} from './encounters.js';
 import {installJettyGangway} from './jetty-gangway.js';
 import {installWauLookout} from './wau-lookout.js';
@@ -43,8 +45,11 @@ import {overlapsMonsterMark,segmentHitsCircle} from './geometry.js';
 import {PACK_REPLAN,PACK_RECOVERY,PACK_RECOVERY_DAMAGE,planPackMovement,selectPackAttack} from './pack-tactics.js';
 import {blocksHit,armHitGrace,advanceHitGrace,CONTACT} from './combat-policy.js';
 import {runEliteWave} from './elite-waves.js';
+import {installAlbum,postcard,routeButton,stageIllustration} from '../ui/postcards.js';
 import {CAMPAIGN_ROUTES,campaignVictory,nextCampaignStage,stageAvailable} from '../content/campaign-routes.js';
 import {installHeroes} from './heroes-sea.js';
+import {clearSariKerisFlight} from './heroes/sari-keris-flight.js';
+import {installSariKeris} from './heroes/sari-keris.js';
 import {installRaid} from './raid.js';
 import {SkillAudio} from './skill-audio.js';
 import {installIdentities} from './hero-identities.js';
@@ -70,7 +75,7 @@ const routeDirection=(...args)=>world.routeDirection(...args);
 // Allow subpixel roundoff at the circular raid wall.
 const walkable=(x,y,r=20)=>G?.raid?Math.hypot(x-raid.ARENA.x,y-raid.ARENA.y)<=raid.ARENA.r-r+1e-7:world.walkable(x,y,r);
 const clearLine=(a,b,r)=>G?.raid?walkable(a.x,a.y,r??0)&&walkable(b.x,b.y,r??0):world.clearLine(a,b,r);
-const listen=(target,event,fn)=>target.addEventListener(event,fn,{signal:controller.signal});
+const listen=(target,event,fn,options)=>target.addEventListener(event,fn,{...options,signal:controller.signal});
 
 
 const TAU=Math.PI*2;
@@ -96,6 +101,7 @@ function readSave(fallback){
     if(!Number.isSafeInteger(save.coins)||save.coins<0)save.coins=0;
     if(!Array.isArray(save.owned))save.owned=DEFAULT_SAVE.owned;
     if(!Array.isArray(save.cleared))save.cleared=[];
+    if(!Array.isArray(save.travelNotes))save.travelNotes=[];
     if(!Array.isArray(save.veteranMedals))save.veteranMedals=[];
     // Before KL became stage three, clearing Melaka granted access to Perak.
     if(!Array.isArray(saved.retainedStages))save.retainedStages=save.cleared.includes('melaka')?['perak']:[];
@@ -137,7 +143,7 @@ let stagePick=0;
 const veteranSelections=new Set();
 if(!UNLOCK_ALL)for(const id of CAMPAIGN_ROUTES[routePick])if(stageOpen(routePick,id))stagePick=stageIndex(id);
 /* ---------- Module hooks (heroes-sea.js, raid.js plug in here) ---------- */
-const HOOKS={newGame:[],update:[],drawWorld:[],drawScreen:[],defeat:[],kill:[],hurt:[],absorb:[],lethal:[],damage:[],hit:[],parry:[],dmgMul:[],cleanup:[],cast:[]};
+const HOOKS={newGame:[],update:[],drawWorld:[],drawScreen:[],defeat:[],kill:[],hurt:[],absorb:[],lethal:[],damage:[],hit:[],dmgMul:[],cleanup:[],cast:[]};
 HOOKS.update.push(()=>audio.tickMusic());
 
 /* ---------- Heroes ---------- */
@@ -147,23 +153,38 @@ HOOKS.update.push(()=>audio.tickMusic());
 
 /* ---------- Viewport ---------- */
 let W=0,H=0,SC=1;
-function resize(width,height){W=width;H=height;SC=clamp(Math.min(W,H)/720,.6,1.25)*.78}
-resize(innerWidth,innerHeight);
 /* ---------- Input ---------- */
 const keys=new Set();let mouse={x:0,y:0,t:-99};let joy=null;
+function clearInput(){keys.clear();joy=null;launchOnSpace=false}
+function resize(width,height){
+  if(width!==W||height!==H)clearInput();
+  W=width;H=height;SC=clamp(Math.min(W,H)/720,.6,1.25)*.78;
+}
+const TOUCH_LAYOUT_KEY='aseanSurvivor.touchLayout';
+const touchLayout=$('touchLayout');
+try{touchLayout.value=localStorage.getItem(TOUCH_LAYOUT_KEY)==='left'?'left':'right'}catch{/* Use the default layout. */}
+let leftHanded=touchLayout.value==='left';
+document.documentElement.toggleAttribute('data-left-handed',leftHanded);
+listen(touchLayout,'change',()=>{
+  leftHanded=touchLayout.value==='left';
+  joy=null;
+  document.documentElement.toggleAttribute('data-left-handed',leftHanded);
+  try{localStorage.setItem(TOUCH_LAYOUT_KEY,touchLayout.value)}catch{/* Keep the layout for this session. */}
+});
 let launchOnSpace=false;
+resize(innerWidth,innerHeight);
 listen(window,'keydown',e=>{
   if(e.code==='Space'&&launchOnSpace){e.preventDefault();return}
-  if($('controls').open||$('upgradeShop').open)return;
+  if(document.querySelector('dialog[open]'))return;
   const overlay=document.querySelector('.ov[role="dialog"]:not([hidden])');
   if(e.code==='Tab'&&overlay){
-    const buttons=[...overlay.querySelectorAll('button:not([hidden]):not(:disabled),select:not(:disabled),details:not([hidden]) > summary')],first=buttons[0],last=buttons[buttons.length-1];
+    const buttons=[...overlay.querySelectorAll('button:not([hidden]):not(:disabled),select:not(:disabled),details:not([hidden]) > summary')].filter(button=>button.getClientRects().length),first=buttons[0],last=buttons[buttons.length-1];
     if(e.shiftKey&&(document.activeElement===first||document.activeElement===$('endt'))){e.preventDefault();last.focus()}
     else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
     return;
   }
   if(!G){handleLobbyKey(e);return}
-  if(e.target===$('recipePin'))return;
+  if(e.target===$('recipePin')||e.code!=='Escape'&&e.target instanceof HTMLSelectElement&&e.target.closest('#pause'))return;
   if(G.lootModal){if(e.code==='Escape'&&G.lootModal==='inspect')equipment.close();return;}
   if(e.target instanceof Element&&e.target.closest('button,summary,#practiceNoCooldown')&&['Space','Enter'].includes(e.code))return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
@@ -173,7 +194,7 @@ listen(window,'keydown',e=>{
   if(G.paused||G.lootModal||G.over)return;
   if(e.code==='KeyT'){toggleAuto();return}
   const map={KeyQ:1,KeyE:2,KeyF:3,KeyR:4,Space:4};
-  if(map[e.code])tryCast(map[e.code]);
+  if(map[e.code]&&!(e.code==='KeyF'&&e.repeat&&G.hero.id==='nok'))tryCast(map[e.code]);
 });
 listen(window,'keyup',e=>{
   keys.delete(e.code);
@@ -183,24 +204,31 @@ listen(window,'keyup',e=>{
     e.preventDefault();$('start').click();
   }
 });
-listen(window,'blur',()=>{keys.clear();launchOnSpace=false;if(G&&!G.over&&!G.choosing&&!G.paused)togglePause()});
+listen(window,'blur',()=>{clearInput();if(G&&!G.over&&!G.choosing&&!G.paused)togglePause()});
+listen(window,'pagehide',clearInput);
 listen(cvs,'mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.t=performance.now()});
 listen(cvs,'pointerdown',e=>{
-  if(e.pointerType==='mouse')return;
-  if(!joy&&e.clientX<W*.6){joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY}}
+  if(e.pointerType==='mouse'||!G||G.paused||G.choosing||G.lootModal||G.over||document.hidden)return;
+  const inMovementZone=leftHanded?e.clientX>W*.4:e.clientX<W*.6;
+  if(!joy&&inMovementZone){joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY}}
 });
 listen(cvs,'pointermove',e=>{if(joy&&e.pointerId===joy.id){joy.x=e.clientX;joy.y=e.clientY}});
 const endJoy=e=>{if(joy&&e.pointerId===joy.id)joy=null};
 listen(cvs,'pointerup',endJoy);listen(cvs,'pointercancel',endJoy);
+listen(cvs,'lostpointercapture',endJoy);
 
 /* ---------- Game state ---------- */
 let G=null;let heroPick='ustaz';
 function newGame(id,si,practice=false,options={}){
   if(!art.isHeroPrepared(id))throw Error('Hero artwork is not prepared: '+id);
+  si??=stagePick;
+  const h=HEROES[id],S=STAGES[si];
+  if(!art.isStagePrepared(S.id))throw Error('Stage artwork is not prepared: '+S.id);
   if(G)for(const f of HOOKS.cleanup)f();
   for(const id of ['pause','levelup','end'])$(id).hidden=true;
   audio.stop();audio.setPaused(false);
-  const h=HEROES[id];if(si===undefined)si=stagePick;const S=STAGES[si];
+  $('resultArtStatus').hidden=true;
+  if(!practice)void art.prepareRaid().catch(()=>{});
   const campaignRoute=routeForStage(S.id,options.campaignRoute??routePick);
   SAVE=readSave(SAVE);
   world=createWorld(S.id);
@@ -217,12 +245,13 @@ function newGame(id,si,practice=false,options={}){
     trackedEvolution:null,specialization:null,technique:SPECIALIZATIONS[id].base,
     ranks:[1,1,1,1,1],cds:[0,0,0,0,0],pass:{},
     enemies:[],projs:[],eprojs:[],gems:[],equipmentDrops:[],fx:[],zones:[],texts:[],durians:[],marbles:[],
-    exploration:{visited:[],claimed:[],guards:{}},orbit:null,spawnT:1,durianT:9,guliT:4,petalT:0,boss:null,bossSpawned:false,
+    exploration:{visited:[],claimed:[],guards:{},pendingNote:null},orbit:null,spawnT:1,durianT:9,guliT:4,petalT:0,boss:null,bossSpawned:false,
     shake:0,stop:0,autoMode:setup.autoMode,auto:AUTO_MODES[setup.autoMode].n!=='OFF',evo:{},pups:[],pupT:20,shrineId:null,shrineT:0,kopiT:0,combos:0,events:new Set(),paused:false,choosing:false,over:false,won:false,wonT:0,nextId:1,dmgLog:[]};
   if(!practice&&S.id==='johor'){
     const {x,y}=BUNIAN_WAYFARER;
     G.bunian={...safePoint(x,y),greeted:false};
   }
+  G.residents=practice?[]:createResidents(G);
   for(const f of HOOKS.newGame)f(G);
   equipment.recalculate();G.p.hp=G.p.maxHp;
   if(practice){
@@ -233,18 +262,19 @@ function newGame(id,si,practice=false,options={}){
   $('practiceGuide').hidden=!practice;
   $('practiceNoCooldown').checked=G.practice?.noCooldown??false;
   if(practice)$('practiceTitle').textContent=h.identity.name+' practice';
-  lastHud={};keys.clear();joy=null;mouse.t=-Infinity;
+  lastHud={};clearInput();mouse.t=-Infinity;
   document.documentElement.style.setProperty('--hero-accent',h.identity.color);
   buildSkillBar();updateHud();cvs.focus({preventScroll:true});
   $('hudHero').textContent=h.name;
   const row=menuFrame(h.id);
   $('hudPortrait').style.backgroundPosition=menuPortraitPosition(row);
-  setSkillArtwork($('skills'),h.id);
+  $('signatureIcon').style.setProperty('--skill-icon-position',skillIconPosition(h.id,SIGNATURE_ICON_SLOT));
   $('hud').hidden=false;$('hud').toggleAttribute('data-veteran',setup.veteran);
   $('veteranRunStatus').hidden=!setup.veteran;
   $('skills').hidden=false;$('bossbar').hidden=true;const ba=S.bossAt||BOSS_AT,bt=Math.floor(ba/60)+':'+String(ba%60).padStart(2,'0');$('goal').textContent='Survive until '+bt;
   if(practice){$('banner').classList.remove('show');return}
-  banner('Stage '+(CAMPAIGN_ROUTES[campaignRoute].indexOf(S.id)+1)+': '+S.name+'. '+S.set+'. Survive until '+bt+(S.coinMul?'. Coins ×'+S.coinMul+'!':'.'),4);
+  $('fieldNotesPanel').open=false;
+  banner('Stage '+(CAMPAIGN_ROUTES[campaignRoute].indexOf(S.id)+1)+': '+S.name+'. '+S.story.opening,6);
 }
 
 /* ---------- Helpers ---------- */
@@ -261,9 +291,10 @@ function movementInput(){
   const length=Math.hypot(x,y);
   return length>1?[x/length,y/length]:[x,y];
 }
-function aimDir(){
+function aimDir({joystickHeading=false}={}){
   const p=G.p;
   if(G.autoAim){const n=nearest(p.x,p.y,500);if(n){const dx=n.x-p.x,dy=n.y-p.y,l=Math.hypot(dx,dy)||1;return[dx/l,dy/l]}}
+  if(joystickHeading&&joy&&p.moving)return p.face;
   if(performance.now()-mouse.t<4000){
     const wx=(mouse.x-W/2)/SC,screenY=(mouse.y-H/2)/SC;
     const wy=world.groundY(p.x+wx,world.projectedDepth(p.x,p.y)+screenY)-p.y;
@@ -273,10 +304,10 @@ function aimDir(){
   if(joy||'ontouchstart' in window){const n=nearest(p.x,p.y,420);if(n){const dx=n.x-p.x,dy=n.y-p.y,l=Math.hypot(dx,dy)||1;return[dx/l,dy/l]}}
   return p.face;
 }
-function nearest(x,y,range,skip){
+function nearest(x,y,range,skip,filter){
   let best=null,bd=range*range;
   for(const e of G.enemies){if(e.dead||e.nightEcho==='gasp'||e.type==='body'&&!e.near||skip&&skip.has(e))continue;
-    const dx=e.x-x,dy=e.y-y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=e}}
+    const dx=e.x-x,dy=e.y-y,d=dx*dx+dy*dy;if(d<bd&&(!filter||filter(e))){bd=d;best=e}}
   return best;
 }
 function each(x,y,r,fn){for(const e of G.enemies){if(e.dead||e.nightEcho==='gasp')continue;const dx=e.x-x,dy=e.y-y,rr=r+e.r;if(dx*dx+dy*dy<rr*rr)fn(e,dx,dy)}}
@@ -312,12 +343,13 @@ function resolveHitFeedback(e,amt,crit,o){
 function hit(e,amt,o={}){
   if(e.dead||night.blocked(e,o))return;
   if(e.type==='minyak'&&!o.dot&&random()<.3){if(Math.random()<.5)text(e.x,e.y-e.r-4,'slip!','#8fa3a8',12);return}
+  const companion=o.origin==='companion';
   const blessing=SHRINES[G.shrineId];
   let crit=false;
-  if(!o.dot&&(o.forceCritical||random()<G.st.crit+(blessing?.crit??0)+(o.criticalBonus??0))){amt*=blessing?.critMultiplier??2;crit=true}
+  if(!o.dot&&!companion&&(o.forceCritical||random()<G.st.crit+(blessing?.crit??0)+(o.criticalBonus??0))){amt*=blessing?.critMultiplier??2;crit=true}
   // Ailment burn ticks already carry their final damage; skip every multiplier.
   if(!o.raw)amt*=blessing?.damage?.(e,o,G.p)??1;
-  if(!o.dot&&!e.boss&&e.type!=='body'){
+  if(!o.dot&&!companion&&!e.boss&&e.type!=='body'){
     if(blessing?.slow)e.slowT=Math.max(e.slowT||0,blessing.slow);
     if(blessing?.push){
       const dx=e.x-G.p.x,dy=e.y-G.p.y,d=Math.hypot(dx,dy)||1;
@@ -342,12 +374,12 @@ function hit(e,amt,o={}){
   // noElements: acceptance harnesses isolate kit and item math from elements.
   if(!o.dot&&!G.noElements)applyAilment(e,element,amt,o);
   G.dmgLog.push(G.t,Math.min(amt,Math.max(0,e.hp)));e.hp-=amt;e.flash=.08;if(!o.dot)e.sq=1;
-  for(const f of HOOKS.hit)f(e,o);
+  if(!companion)for(const f of HOOKS.hit)f(e,o);
   if(o.batch){o.batch.damage+=amt;if(crit)o.batch.criticals++}
   else resolveHitFeedback(e,amt,crit,o);
   if(crit&&e.type==='pontianak'&&e.pinCd<=0){e.stun=3;e.pinCd=10;banner('Pinned! Like the nail in the old story, she is stunned for 3 s.',3);ring(e.x,e.y,60,'#ffd34d',.5)}
   if(o.kb&&!e.boss&&e.type!=='body'){e.kvx+=o.kb[0];e.kvy+=o.kb[1]}
-  night.retaliate(e,element,amt,o);
+  if(!companion)night.retaliate(e,element,amt,o);
   if(e.hp<=0)kill(e,{...o,damage:true});
   return true;
 }
@@ -370,7 +402,7 @@ function kill(e,o={}){
     dropGem(e.x,e.y,3,'ember');return;
   }
   G.kills++;G.fx.push({kind:'pop',x:e.x,y:e.y,r:e.r*1.6,life:.15,max:.15});if(e.type==='minyak')juice(4,.04);if(e.boss)juice(18,.25);
-  if(!e.boss){
+  if(!e.boss&&o.origin!=='companion'){
     const blessing=SHRINES[G.shrineId];
     G.ult=Math.min(G.hero.ultNeed,G.ult+(blessing?.killCharge??1));
     if(blessing?.killHeal)G.p.hp=Math.min(G.p.maxHp,G.p.hp+blessing.killHeal);
@@ -388,7 +420,7 @@ function kill(e,o={}){
       puff(summon.x,summon.y,'#9ae5d5',6);
     }
   }
-  if(e.boss){G.won=true;for(const f of HOOKS.cleanup)f();G.wonT=2.5;banner(e.name+' is defeated! '+G.stage.name+' is safe.',4);audio.cue('victory');for(let i=0;i<30;i++)dropGem(e.x+rand(-60,60),e.y+rand(-60,60),5,'soul');for(let i=0;i<20;i++)dropCoin(e.x+rand(-70,70),e.y+rand(-70,70),2);hideBossBar()}
+  if(e.boss){G.won=true;for(const f of HOOKS.cleanup)f();G.wonT=2.5;banner(e.name+' defeated',4);audio.cue('victory');for(let i=0;i<30;i++)dropGem(e.x+rand(-60,60),e.y+rand(-60,60),5,'soul');for(let i=0;i<20;i++)dropCoin(e.x+rand(-70,70),e.y+rand(-70,70),2);hideBossBar()}
   else if(e.type==='pocong'&&lootRoll()<.3)dropGem(e.x,e.y,4,'soul');
   else dropGem(e.x,e.y,e.xp,'ember',emberHazard?{emberHazard}:undefined);
 }
@@ -507,15 +539,34 @@ const CAST={
       for(let k=0;k<n;k++){const a=base+(k-(n-1)/2)*.2;G.projs.push(upgradeBasicShot({x:G.p.x,y:G.p.y,vx:Math.cos(a)*470,vy:Math.sin(a)*470,r:6,dmg:basicHitDamage(G.hero,r,G.evo[0]),life:1.4,pierce:dawnPierce(r),hit:new Set(),kind:'nur',hitOptions:{slot:0}},r))}
       if(G.evo[0]){G.nova=(G.nova||0)+1;if(G.nova%3===0)for(let k=0;k<8;k++){const a=k/8*TAU+G.t;G.projs.push(upgradeBasicShot({x:G.p.x,y:G.p.y,vx:Math.cos(a)*420,vy:Math.sin(a)*420,r:8,dmg:16*rm(r),life:1.1,pierce:3,hit:new Set(),kind:'nur',hitOptions:{slot:0}},r))}}},
     r=>{const [ax,ay]=aimDir(),a=Math.atan2(ay,ax),range=fanReach(r),half=G.evo[1]?Math.PI:.62;let smite=0;
-      each(G.p.x,G.p.y,range,(e,dx,dy)=>{let d=Math.atan2(dy,dx)-a;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)<half){const st=e.stun>0;if(st)smite++;hit(e,G.hero.skills[1].baseDamage*rm(r)*(st?2:1),{kb:[ax*120,ay*120]});e.burnT=2;e.burnSlot=1;e.burnDps=8*rm(r)}});
+      each(G.p.x,G.p.y,range,(e,dx,dy)=>{let d=Math.atan2(dy,dx)-a;d=Math.atan2(Math.sin(d),Math.cos(d));if(G.evo[1]||Math.abs(d)<half){const st=e.stun>0;if(st)smite++;hit(e,G.hero.skills[1].baseDamage*rm(r)*(st?2:1),{kb:[ax*120,ay*120]});e.burnT=2;e.burnSlot=1;e.burnDps=8*rm(r)}});
       if(smite>=1)combo('Smite');
       G.fx.push({kind:'cone',x:G.p.x,y:G.p.y,a,range,half,life:.3,max:.3});juice(6,.05)},
     r=>{G.orbit={t:6+.5*(r-1),n:orbitBeads(r),rad:82,dmg:G.hero.skills[2].baseDamage*rm(r),ang:0};if(G.zones.some(z=>z.kind==='barrier'))combo('Holy Beads')},
-    r=>{let embers=0;const R=(190+10*r)*G.technique.radius;each(G.p.x,G.p.y,R,(e,dx,dy)=>{const l=Math.hypot(dx,dy)||1;if(e.burnT>0&&embers<3){embers++;ring(e.x,e.y,22,'#ffcd76',.55,'return')}hit(e,G.hero.skills[3].baseDamage*rm(r),{kb:[dx/l*420,dy/l*420]});if(!e.boss)e.stun=Math.max(e.stun,lanternStun(r,G.technique))});
-      const heal=Math.min(G.p.maxHp-G.p.hp,Math.min(3,embers)*4);
+    r=>{
+      const embers=[],R=(190+10*r)*G.technique.radius,damage=G.hero.skills[3].baseDamage*rm(r);
+      each(G.p.x,G.p.y,R,(e,dx,dy)=>{
+        const l=Math.hypot(dx,dy)||1;
+        if(e.burnT>0&&embers.length<3){embers.push(e);ring(e.x,e.y,22,'#ffcd76',.55,'return')}
+        hit(e,damage,{kb:[dx/l*420,dy/l*420]});
+        if(!e.boss)e.stun=Math.max(e.stun,lanternStun(r,G.technique));
+      });
+      if(G.evo[3]&&embers.length){
+        const flared=new Set();
+        for(const ember of embers){
+          ring(ember.x,ember.y,74,'#ffcd76',.42,'ignition');
+          each(ember.x,ember.y,74,e=>{
+            if(e===ember||flared.has(e))return;
+            flared.add(e);
+            hit(e,damage*.65);
+          });
+        }
+      }
+      const heal=Math.min(G.p.maxHp-G.p.hp,embers.length*4);
       if(heal>0){G.p.hp+=heal;combatNumber(G.p.x,G.p.y-26,heal,'heal')}
       ring(G.p.x,G.p.y,R,'#fff3b0',.45);juice(9,.06)},
-    r=>{if(G.orbit)combo('Holy Beads');G.zones.push({kind:'barrier',x:G.p.x,y:G.p.y,r:215,life:8,max:8,dps:G.hero.skills[4].baseDamage*rm(r),heal:barrierHealing(r),acc:0});ring(G.p.x,G.p.y,215,'#fff3b0',.6);juice(12,.1);banner('Benteng Doa',1.5)},
+    r=>{if(G.orbit)combo('Holy Beads');G.zones.push({kind:'barrier',x:G.p.x,y:G.p.y,r:215,life:8,max:8,dps:G.hero.skills[4].baseDamage*rm(r),heal:barrierHealing(r),acc:0,
+      pulseAt:G.evo[4]?G.t+1:undefined});ring(G.p.x,G.p.y,215,'#fff3b0',.6);juice(12,.1);banner('Benteng Doa',1.5)},
   ],
   rempit:[
     r=>{const t=nearest(G.p.x,G.p.y,460);if(!t)return false;const dx=t.x-G.p.x,dy=t.y-G.p.y,l=Math.hypot(dx,dy)||1;
@@ -537,18 +588,22 @@ const CAST={
       const lit=G.zones.filter(z=>z.kind==='fire'&&Math.hypot(z.x-G.p.x,z.y-G.p.y)<=R);
       if(lit.length){
         if(lit.length>=2){
-          G.cds[1]=Math.max(0,G.cds[1]-2);
+          G.cds[1]=Math.max(0,G.cds[1]-G.technique.ignitionRefund);
           text(G.p.x,G.p.y-52,'RESTART',G.hero.identity.color,15);
         }
-        const spent=new Set(lit),scorched=new Set();
+        const spent=new Set(lit),scorched=new Set(),radius=G.technique.ignitionRadius;
         G.zones=G.zones.filter(z=>!spent.has(z));
         for(const patch of lit){
-          ring(patch.x,patch.y,72,'#ff8b46',.42,'ignition');
-          each(patch.x,patch.y,72,e=>{if(!scorched.has(e)){scorched.add(e);hit(e,20*rm(r))}});
+          ring(patch.x,patch.y,radius,'#ff8b46',.42,'ignition');
+          each(patch.x,patch.y,radius,e=>{
+            if(scorched.has(e))return;
+            scorched.add(e);
+            if(hit(e,20*rm(r))&&G.evo[3]&&!e.boss)e.fear=Math.max(e.fear,3);
+          });
         }
       }
-      each(G.p.x,G.p.y,R,e=>{hit(e,G.hero.skills[3].baseDamage*rm(r)*(sup?3:1));if(!e.boss){e.fear=hornFear(r);if(sup)e.stun=1}});ring(G.p.x,G.p.y,R,'#ffd34d',.4);text(G.p.x,G.p.y-34,'PON PON!','#ffd34d',18);juice(8,.05)},
-    r=>{G.p.super=flybyDuration(r);G.p.superDmg=G.hero.skills[4].baseDamage*rm(r);juice(12,.1);banner('Mode Superman!',1.5)},
+      each(G.p.x,G.p.y,R,e=>{hit(e,G.hero.skills[3].baseDamage*rm(r)*(sup?3:1));if(!e.boss){e.fear=G.evo[3]?Math.max(e.fear,hornFear(r)):hornFear(r);if(sup)e.stun=1}});ring(G.p.x,G.p.y,R,'#ffd34d',.4);text(G.p.x,G.p.y-34,'PON PON!','#ffd34d',18);juice(8,.05)},
+    r=>{G.p.super=flybyDuration(r);G.p.superDmg=G.hero.skills[4].baseDamage*rm(r);G.p.ramShock=G.evo[4]?new Set():null;juice(12,.1);banner('Mode Superman!',1.5)},
   ],
 };
 function tryCast(i,auto){
@@ -558,8 +613,9 @@ function tryCast(i,auto){
   if(s.ult?!G.practice?.noCooldown&&G.ult<h.ultNeed:remainingSkillCooldown(G,i)>0)return;
   G.autoAim=!!auto;
   const rank=equipmentCastRank(G,i,G.ranks[i]);
-  try{if(CAST[h.id][i](rank)===false)return}finally{G.autoAim=false}
-  if(s.ult)G.ult=0;else G.cds[i]=castCooldown(s,rank,G.st.cd);
+  let cast;
+  try{cast=CAST[h.id][i](rank);if(cast===false)return}finally{G.autoAim=false}
+  if(s.ult)G.ult=0;else if(!cast?.deferCooldown)G.cds[i]=castCooldown(s,rank,G.st.cd);
 }
 
 /* ---------- Auto-cast ---------- */
@@ -568,18 +624,28 @@ const AUTO={
   rempit:{order:[2,1,4,3],when:[null,n=>n(260)>=2,n=>n(320)>=4,n=>n(160)>=4||G.p.super>0&&n(330)>=3,n=>n(300)>=12||G.boss&&!G.boss.dead&&n(300)>=1]},
 };
 const AUTO_MODES=[{n:'Q+E',set:[1,2]},{n:'Q+F',set:[1,3]},{n:'E+F',set:[2,3]},{n:'ALL',set:null},{n:'OFF',set:[]}];
+const pauseAutoMode=$('pauseAutoMode');
+listen(pauseAutoMode,'change',()=>{if(G?.paused)setAutoMode(pauseAutoMode.selectedIndex)});
 function autoCast(){
   if(!G.auto)return;const p=G.p,a=AUTO[G.hero.id],pair=AUTO_MODES[G.autoMode].set;
   if(pair&&!a.independent){const nr=r=>{let c=0;for(const e of G.enemies){if(e.dead||e.type==='body')continue;const dx=e.x-p.x,dy=e.y-p.y;if(dx*dx+dy*dy<r*r)c++}return c};
     if(pair.every(i=>G.cds[i]<=0)&&pair.some(i=>a.when[i](nr)))for(const i of a.order)if(pair.includes(i))tryCast(i,true);return}
   const near=r=>{let c=0;for(const e of G.enemies){if(e.dead||e.type==='body')continue;const dx=e.x-p.x,dy=e.y-p.y;if(dx*dx+dy*dy<r*r)c++}return c};
-  for(const i of a.order){const s=G.hero.skills[i],ready=s.ult?G.ult>=G.hero.ultNeed:G.cds[i]<=0;if(ready&&a.when[i](near))tryCast(i,true)}
+  for(const i of a.order){const s=G.hero.skills[i],ready=s.ult?G.ult>=G.hero.ultNeed:remainingSkillCooldown(G,i)<=0;if(ready&&a.when[i](near))tryCast(i,true)}
 }
-function toggleAuto(){if(G.practice)return;const autoMode=G.autoMode=(G.autoMode+1)%AUTO_MODES.length;const m=AUTO_MODES[autoMode];G.auto=m.n!=='OFF';void updateSave(save=>saveGame({...save,autoMode}));
+function setAutoMode(autoMode){
+  const mode=AUTO_MODES[autoMode];
+  if(!G||G.practice||!mode||autoMode===G.autoMode)return;
+  G.autoMode=autoMode;G.auto=mode.n!=='OFF';
+  void updateSave(save=>saveGame({...save,autoMode}));
+  updateAutoBtn();
+}
+function toggleAuto(){if(G.practice)return;setAutoMode((G.autoMode+1)%AUTO_MODES.length);const m=AUTO_MODES[G.autoMode];
   const nm=i=>G.hero.skills[i].name;
   const pair=AUTO[G.hero.id].independent?'Auto-cast '+m.n+' when appropriate.':'Auto combo '+m.n+': '+(m.set?nm(m.set[0])+' + '+nm(m.set[1])+' fire together. The other skill and the ultimate are yours to press.':'');
-  banner(m.n==='OFF'?'Auto-cast OFF: press Q E F R yourself':m.n==='ALL'?'Auto-cast: all four skills':pair,3.5);updateAutoBtn()}
+  banner(m.n==='OFF'?'Auto-cast off · Cast skills manually':m.n==='ALL'?'Auto-cast: all four skills':pair,3.5)}
 function updateAutoBtn(){const b=$('autobtn');if(!b)return;const m=AUTO_MODES[G.autoMode];b.innerHTML='<span>AUTO<br> '+m.n+'</span>';b.classList.toggle('ready',G.auto);b.setAttribute('aria-label','Cycle auto-cast, currently '+m.n);
+  pauseAutoMode.selectedIndex=G.autoMode;
   for(let i=1;i<5;i++)if(skEls[i])skEls[i].b.classList.toggle('linked',!!m.set&&m.set.includes(i))}
 
 /* ---------- Power-ups ---------- */
@@ -633,7 +699,16 @@ function explore(){
   const state=G.exploration;
   for(const site of G.world.landmarks){const distance=Math.hypot(G.p.x-site.x,G.p.y-site.y);
     if(distance<380&&!state.visited.includes(site.id)){
-      state.visited.push(site.id);banner(site.name+' discovered',2);
+      state.visited.push(site.id);
+      if(G.stage.story.discoveries[site.id]){
+        state.pendingNote={site,until:G.clock+10};
+        const key=G.stage.id+'/'+site.id;
+        if(!G.practice&&!SAVE.travelNotes?.includes(key))void updateSave(save=>{
+          const notes=Array.isArray(save.travelNotes)?save.travelNotes:[];
+          if(!notes.includes(key))saveWallet(save,{travelNotes:[...notes,key]});
+        });
+      }
+      else banner(site.name+' discovered',2);
       if(site.reward)state.guards[site.id]=[0,1,2].map(k=>{const a=k*TAU/3;return makeGhost(k===0?G.world.signature:(G.world.id==='johor'?'pocong':Object.keys(G.stage.ghosts)[0]),site.x+Math.cos(a)*210,site.y+Math.sin(a)*210)});
     }
     if(site.reward&&distance<95&&!state.claimed.includes(site.id)&&state.guards[site.id]?.every(e=>e.dead)){
@@ -644,29 +719,48 @@ function explore(){
       banner('Supply cache · +'+site.reward+' coins · health & ultimate restored',3);ring(site.x,site.y,100,'#f1c882',.6);
     }
   }
-  const wayfarer=G.bunian;
-  if(wayfarer){
-    const near=Math.hypot(G.p.x-wayfarer.x,G.p.y-wayfarer.y)<160;
-    if(near&&!wayfarer.talking&&!wayfarer.dismissed){Object.assign(wayfarer,{talking:true,greeted:true,line:0});showWayfarerLine()}
-    if(!near){wayfarer.dismissed=false;if(wayfarer.talking){wayfarer.talking=false;$('npcDialogue').hidden=true}}
+  if(state.pendingNote&&bannerT<=0){
+    const {site,until}=state.pendingNote;
+    if(G.clock<=until&&!G.won)banner(site.name+' · '+G.stage.story.discoveries[site.id],7);
+    state.pendingNote=null;
   }
 }
-function showWayfarerLine(){
-  const {lines,name}=BUNIAN_WAYFARER,last=G.bunian.line>=lines.length-1;
-  $('npcName').textContent=name;$('npcLine').textContent=lines[G.bunian.line];
-  $('npcNext').textContent=last?'Farewell':'Next ▸';$('npcDialogue').hidden=false;
+const questToggle=$('questToggle');
+const foldQuest=()=>questToggle.setAttribute('aria-expanded','false');
+function syncQuestToggle(){
+  const encounter=!$('encounterPrompt').hidden,winch=!$('jettyPrompt').hidden,kite=!$('wauPrompt').hidden;
+  if(!encounter&&!winch&&!kite){
+    if(questToggle.getAttribute('aria-expanded')==='true')foldQuest();
+    return;
+  }
+  const verb=encounter&&encounters.active()?.guidance?.verb;
+  const label=encounter?(verb?'Quest · '+verb:'Quest'):winch?'Winch':'Kite';
+  if(questToggle.textContent!==label)questToggle.textContent=label;
 }
-$('npcNext').onclick=()=>{
-  const w=G?.bunian;if(!w?.talking)return;
-  if(w.line<BUNIAN_WAYFARER.lines.length-1){w.line++;showWayfarerLine();return}
-  Object.assign(w,{talking:false,dismissed:true});$('npcDialogue').hidden=true;
-  cvs.focus({preventScroll:true});
-};
-HOOKS.cleanup.push(()=>{$('npcDialogue').hidden=true});
+listen(questToggle,'click',()=>{
+  const opening=questToggle.getAttribute('aria-expanded')==='false';
+  questToggle.setAttribute('aria-expanded',String(opening));
+  if(opening){
+    const map=$('worldMap').querySelector('details');
+    if(map)map.open=false;
+  }
+});
+listen($('worldMap'),'toggle',event=>{
+  if(event.target.open&&questToggle.offsetWidth)foldQuest();
+},{capture:true});
+listen($('questPrompts'),'click',event=>{
+  if(event.target.closest('#eventStart,#eventAbandon')&&questToggle.offsetWidth){
+    foldQuest();questToggle.focus({preventScroll:true});
+  }
+});
+HOOKS.cleanup.push(foldQuest);
+const conversations=installConversations($,cvs);
+HOOKS.cleanup.push(()=>conversations.close(G));
 function introduceGhost(type){
   if(INTRO[type]&&!G.events.has('intro'+type)){
     G.events.add('intro'+type);
-    banner(INTRO[type],5);
+    const origin=type===G.world.signature?G.stage.story.signatureOrigin:'';
+    banner(origin?REGIONAL_GHOSTS[type].name+'! '+origin+' '+REGIONAL_GHOSTS[type].hint:INTRO[type],origin?7:5);
   }
 }
 function spawnWave(){
@@ -765,7 +859,11 @@ function timeline(){
     Object.assign(e,{boss:true,name:B.name,hp:B.hp*(1+G.level*.02),maxHp:B.hp*(1+G.level*.02),scale:B.scale,r:GHOSTS[B.type].r*B.scale,spd:B.type==='pontianak'?95:72,dmg:20,bt:3,tele:7,scream:4,pinCd:0,lastS:0});
     Object.assign(e,{baseSpd:e.spd,baseDmg:e.dmg,enrage:0});G.boss=e;showBossBar(B.name);
     $('goal').textContent='Defeat '+B.name;
-    banner(B.type==='pontianak'?B.name+' is here. Crits pin her in place.':B.name+' is here!',5);juice(10,.1);audio.cue('boss')});
+    banner(bossArrivalText(B),7);juice(10,.1);audio.cue('boss')});
+}
+
+function bossArrivalText(boss){
+  return boss.name+' '+G.stage.story.bossArrival+(boss.type==='pontianak'?' Crits pin her in place.':'');
 }
 
 function reinforceBoss(boss){
@@ -793,7 +891,7 @@ function reinforceBoss(boss){
     banner('Boss reinforcements approaching',3);
     audio.cue('elite');
   }else{
-    banner('Stun or defeat the ward keeper',3.5);
+    banner(bossArrivalText(boss)+' Stun or defeat the ward keeper.',8);
   }
 }
 
@@ -938,6 +1036,7 @@ function update(dt){
   const paced=inJohorRhythm(G);
   if(paced&&(G.nightHazards.length||johorAttackActive()))
     G.johorRecoveryUntil=Math.max(G.johorRecoveryUntil??0,G.t+JOHOR_TELL_RECOVERY);
+  const previousBoss=G.boss;
   if(campaignWorld)timeline();
   if(bannerT>0&&(bannerT-=dt)<=0)$('banner').classList.remove('show');
   if(G.won){for(const g of G.gems)g.mag=true;if((G.wonT-=dt)<=0){offerHardMode();return}}
@@ -947,7 +1046,7 @@ function update(dt){
     if(G.clock>=END_RUN_AT&&!G.events.has('hardMode')){
       G.events.add('hardMode');
       $('goal').textContent='Hard mode';
-      banner('Hard mode · Keep fighting or pause and choose End run to save your coins.',5);
+      if(G.boss===previousBoss)banner('Hard mode · Keep fighting or pause and choose End run to save your coins.',5);
     }
     if(G.boss&&!G.boss.dead){
       reinforceBoss(G.boss);
@@ -963,28 +1062,49 @@ function update(dt){
   if(ml>.1)p.face=[mx/ml,my/ml];
   const brine=G.zones.some(z=>z.kind==='monster-brine'&&Math.hypot(p.x-z.x,p.y-z.y)<z.r);
   const slow=p.nightStatus.snare>G.t?.54:p.nightStatus.chill>G.t?.74:1;
-  const spd=G.hero.speed*st.spd*equipmentWalkMultiplier(G)*goldSpinMoveMultiplier(G)*(p.super>0?2:1)*(blessing?.speed??1)*Math.min(slow,brine?BRINE_SPEED:1);
+  const nokTravel=G.hero.id==='nok'&&(G.sea.knee||G.sea.cyclone);
+  const skillSpeed=nokTravel?0:goldSpinMoveMultiplier(G)*thousandPalmsMoveMultiplier(G)*(goldDustBuff(G)?.moveSpeed??1);
+  const spd=G.hero.speed*st.spd*equipmentWalkMultiplier(G)*skillSpeed*(p.super>0?2:1)*(blessing?.speed??1)*Math.min(slow,brine?BRINE_SPEED:1);
   G.shrineT=Math.max(0,G.shrineT-dt);
   if(!G.shrineT)G.shrineId=null;
   p.slip=false;for(const z of G.zones)if(z.kind==='oil'&&Math.hypot(p.x-z.x,p.y-z.y)<z.r)p.slip=true;
   const acc=p.slip?2.2:14;
   p.vx+=(mx*spd-p.vx)*Math.min(1,dt*acc);p.vy+=(my*spd-p.vy)*Math.min(1,dt*acc);
   const dash=p.dash;
-  if(dash){p.x+=dash.vx*dt;p.y+=dash.vy*dt}
+  if(dash){
+    const travel=dash.stopAtBlocker?Math.min(dt,dash.t):dt;
+    p.x+=dash.vx*travel;p.y+=dash.vy*travel;
+  }
   else{p.x+=p.vx*dt;p.y+=p.vy*dt}
   const moved=moveOnMap(previousPlayer.x,previousPlayer.y,p.x,p.y,p.r);
-  if(dash&&(G.raid||dash.stopAtBlocker)&&(moved.x!==p.x||moved.y!==p.y))dash.t=0;
+  if(dash&&(G.raid||dash.stopAtBlocker)&&Math.hypot(moved.x-p.x,moved.y-p.y)>.001)dash.t=0;
   Object.assign(p,moved);
   p.normalMove=!dash&&ml>.1?{x:p.x,y:p.y,dx:p.x-previousPlayer.x,dy:p.y-previousPlayer.y,dt}:null;
   if(dash){
-    each(p.x,p.y,p.r+8,e=>{if(!dash.hit.has(e)){dash.hit.add(e);hit(e,dash.dmg,{visualSlot:G.hero.id==='rempit'?1:2,kb:[dash.vx*.3,dash.vy*.3],...dash.hitOptions})}});
+    each(p.x,p.y,p.r+8,e=>{if(!dash.hit.has(e)&&(!dash.stopAtBlocker||clearLine(p,e,0))){dash.hit.add(e);hit(e,dash.dmg,{visualSlot:G.hero.id==='rempit'?1:2,kb:[dash.vx*.3,dash.vy*.3],...dash.hitOptions})}});
     if(G.hero.id!=='rempit')G.fx.push({x:p.x,y:p.y,vx:0,vy:0,life:.25,max:.25,c:'rgba(255,211,77,.6)',size:9});
     if(dash.fire)G.zones.push({kind:'fire',slot:1,x:p.x,y:p.y,r:30,life:2.5,max:2.5,dps:30*rm(G.ranks[1]),acc:0});
     if((dash.t-=dt)<=0)p.dash=null;
   }
   if(p.sq)p.sq=Math.max(0,p.sq-dt*6);p.moving=ml>.1;
   advanceHitGrace(p,dt);p.hurt=Math.max(0,p.hurt-dt);
-  if(p.super>0){p.super-=dt;each(p.x,p.y,p.r+10,(e,dx,dy)=>{if(G.t>=(e.hits.ram||0)){e.hits.ram=G.t+.4;const l=Math.hypot(dx,dy)||1;hit(e,p.superDmg,{visualSlot:4,kb:[dx/l*520,dy/l*520]})}});
+  if(p.super>0){
+    p.super-=dt;
+    each(p.x,p.y,p.r+10,(e,dx,dy)=>{
+      if(G.t<(e.hits.ram||0))return;
+      e.hits.ram=G.t+.4;
+      const l=Math.hypot(dx,dy)||1;
+      if(!hit(e,p.superDmg,{visualSlot:4,kb:[dx/l*520,dy/l*520]})||!p.ramShock||p.ramShock.has(e))return;
+      p.ramShock.add(e);
+      ring(e.x,e.y,88,'#ffd34d',.35);
+      each(e.x,e.y,88,(neighbor,nx,ny)=>{
+        if(neighbor===e||G.t<(neighbor.hits.ramShock||0))return;
+        const distance=Math.hypot(nx,ny)||1;
+        if(hit(neighbor,p.superDmg*.25,{visualSlot:4,kb:[nx/distance*220,ny/distance*220]}))
+          neighbor.hits.ramShock=G.t+.35;
+      });
+    });
+    if(p.super<=0)p.ramShock=null;
   }
   if(p.exhaust>0){p.exhaust-=dt;p.exAcc+=dt;if(p.exAcc>.07){p.exAcc=0;G.zones.push({kind:'fire',x:p.x-p.face[0]*14,y:p.y-p.face[1]*14,r:p.exPatch.radius,life:p.exPatch.life,max:p.exPatch.life,dps:p.exDps,acc:rand(0,.25)})}}
   if(G.hero.id==='rempit'&&(dash||p.super>0)&&Math.hypot(p.x-previousPlayer.x,p.y-previousPlayer.y)>.1){
@@ -1241,7 +1361,7 @@ function update(dt){
     e.moving=distance>.01;
     e.stride=(e.stride||0)+distance;
     if(e.moving)e.faceX=(e.x-fromX)<0;
-    if(dl<e.r+target.r&&e.dmg&&(e.objective||!shadow)){if(e.objective)e.onObjectiveContact();else if(p.onContact)p.onContact(e);else if(!(e.smokeRetryAt>G.t))hurtPlayer(e.dmg,CONTACT,inLiaSmoke(G,e),e)}
+    if(dl<e.r+target.r&&e.dmg&&(e.objective||!shadow)){if(e.objective)e.onObjectiveContact();else if(!(e.smokeRetryAt>G.t))hurtPlayer(e.dmg,CONTACT,inLiaSmoke(G,e),e)}
   }
   for(const f of HOOKS.update)f(dt);
   // separation (grid)
@@ -1258,10 +1378,19 @@ function update(dt){
     if(pr.update)pr.update(pr,dt);
     else if(pr.back)steerBasicReturn(pr,p,dt);
     const fromX=pr.x,fromY=pr.y;
-    pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;pr.life-=dt;if(pr.spin!==undefined)pr.spin+=dt*18;
+    const travel=pr.blockTerrain?Math.max(0,Math.min(dt,pr.life)):dt;
+    pr.x+=pr.vx*travel;pr.y+=pr.vy*travel;
+    const origin=pr.blockTerrain?{x:fromX,y:fromY}:null;
+    if(origin&&!clearLine(origin,pr,0)){
+      pr.x=fromX;pr.y=fromY;pr.life=0;startBasicReturn(pr);
+      continue;
+    }
+    if(!pr.blockTerrain)pr.life-=dt;
+    if(pr.spin!==undefined)pr.spin+=dt*18;
     for(const e of G.enemies){
       if(pr.life<=0)break;
       if(e.dead||e.nightEcho==='gasp'||pr.hit.has(e)||!segmentHitsCircle(fromX,fromY,pr.x,pr.y,e.x,e.y,e.r+pr.r))continue;
+      if(origin&&!clearLine(origin,e,0))continue;
       if(night.blocked(e,pr.hitOptions??{})){
         pr.hit.add(e);
         if(--pr.pierce<=0)pr.life=0;
@@ -1274,8 +1403,8 @@ function update(dt){
       pr.hit.add(e);
       const landed=hit(e,damage,{visualSlot:pr.hitOptions?.slot??(pr.kind==='dragon'||G.hero.id==='nok'?1:undefined),
         ...pr.hitOptions,origin:pr.origin,dot:pr.dot});
-      if(landed&&pr.basicRank>=3)basicContact(G,pr,e,nearest,hit,shards);
-      if(pr.onHit)pr.onHit(pr,e);
+      if(landed&&pr.basicRank>=3)basicContact(G,pr,e,nearest,hit,shards,clearLine);
+      if(pr.onHit)pr.onHit(pr,e,landed);
       if(pr.fire){e.burnT=2;e.burnSlot=0;e.burnDps=10*rm(G.ranks[0]);e.burnRaw=false}
       if(pr.bounces>0){
         pr.bounces--;
@@ -1290,12 +1419,17 @@ function update(dt){
       if(--pr.pierce<=0)pr.life=0;
       if(!pr.basicRank)break;
     }
+    if(pr.blockTerrain)pr.life-=dt;
     if(pr.life<=0)startBasicReturn(pr);
   }
   G.projs=G.projs.filter(q=>q.life>0).concat(shards);
   for(const q of G.eprojs){
     const fromX=q.x,fromY=q.y;
     q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;
+    if(deflectStillPalm(fromX,fromY,q)){
+      q.life=0;
+      continue;
+    }
     const intercepted=vannaFamiliarIntercept(G,fromX,fromY,q);
     if(intercepted!==undefined){
       const x=fromX+(q.x-fromX)*intercepted,y=fromY+(q.y-fromY)*intercepted;
@@ -1315,7 +1449,18 @@ function update(dt){
   // zones
   for(const z of G.zones){z.life-=dt;
     if(z.kind==='barrier'||z.kind==='fire'){z.acc+=dt;if(z.acc>=.25){z.acc-=.25;each(z.x,z.y,z.r,e=>hit(e,z.dps*.25,{dot:true}));
-      if(z.kind==='barrier'&&Math.hypot(p.x-z.x,p.y-z.y)<z.r){const before=p.hp;p.hp=Math.min(p.maxHp,p.hp+z.heal*.25);if(p.hp>before)combatNumber(p.x,p.y-30,p.hp-before,'heal')}}}}
+      if(z.kind==='barrier'&&Math.hypot(p.x-z.x,p.y-z.y)<z.r){const before=p.hp;p.hp=Math.min(p.maxHp,p.hp+z.heal*.25);if(p.hp>before)combatNumber(p.x,p.y-30,p.hp-before,'heal')}}}
+    if(z.pulseAt!==undefined&&G.t>=z.pulseAt){
+      z.pulseAt+=1;
+      if(Math.hypot(p.x-z.x,p.y-z.y)>=z.r)continue;
+      const outer=z.r+75;
+      ring(z.x,z.y,outer,'#fff3b0',.45);
+      each(z.x,z.y,outer,(e,dx,dy)=>{
+        if(Math.hypot(dx,dy)<=z.r)return;
+        if(hit(e,z.dps*.5,{visualSlot:4})&&!e.boss)e.slowT=Math.max(e.slowT||0,1);
+      });
+    }
+  }
   G.zones=G.zones.filter(z=>z.life>0);
 
   // Leave a brief visible drop even when a melee kill lands under the hero.
@@ -1350,14 +1495,27 @@ function update(dt){
 
 /* ---------- Level up ---------- */
 let choices=[];
+const viewKey='aseanSurvivor.blessingView';
+function setBlessingView(mode){
+  $('levelup').dataset.view=mode;
+  for(const view of ['simple','advanced'])$(view+'View').setAttribute('aria-pressed',String(view===mode));
+}
+let initialView='simple';
+try{if(localStorage.getItem(viewKey)==='advanced')initialView='advanced'}catch{/* Use Simple when storage is unavailable. */}
+setBlessingView(initialView);
+for(const mode of ['simple','advanced'])listen($(mode+'View'),'click',()=>{
+  setBlessingView(mode);
+  try{localStorage.setItem(viewKey,mode)}catch{/* Keep the choice for this session. */}
+});
 function updateRecipeTracking(){
   const recipes=EVOS[G.hero.id];
   const recipe=recipes.find(ev=>ev.i===G.trackedEvolution);
   let progress='';
   if(recipe){
     const skill=G.hero.skills[recipe.i],item=PASSIVES.find(p=>p.id===recipe.item);
-    progress=availableEvolutions(G,recipes).includes(recipe)?'Recipe ready':
-      `${skill.name} ${G.ranks[recipe.i]}/5 · ${item.name} ${G.pass[recipe.item]?1:0}/1`;
+    if(availableEvolutions(G,recipes).includes(recipe)){
+      progress=choices.some(choice=>choice.ev===recipe)?'Ready to claim':'Ready for the next blessing';
+    }else progress=`${skill.name} ${G.ranks[recipe.i]}/5 · ${item.name} ${G.pass[recipe.item]?1:0}/1`;
   }
   $('recipeProgress').textContent=progress;
   choices.forEach((choice,i)=>{
@@ -1383,45 +1541,69 @@ function openLevelUp(){
     const ev=recipes.find(v=>v.i===i&&!G.evo[i]);
     const category=s.ult?'Ultimate':s.key?'Active skill':'Basic attack';
     const item=ev && PASSIVES.find(p=>p.id===ev.item);
-    const choice={type:'skill',i,category,target:s,k:'Rank '+(G.ranks[i]+1),
-      t:s.name,metrics:skillChanges(G,i),evolution:ev && `Unlock ${ev.name} with ${s.name} at rank 5 and ${item.name} at level 1 or higher.`};
+    const rank=G.ranks[i],castRank=equipmentCastRank(G,i,rank);
+    const choice={type:'skill',i,category,target:s,k:`Rank ${rank} → ${rank+1}`,
+      castRank:castRank!==rank && `With gear: cast rank ${castRank} → ${castRank+1}`,
+      t:s.name,metrics:skillChanges(G,i),evolution:ev && `${ev.name} at rank 5 with ${item.name} Lv. 1+`};
     pool.push(choice,choice);
   });
-  PASSIVES.forEach(pv=>{const lv=G.pass[pv.id]||0;if(lv<5)pool.push({type:'pass',id:pv.id,category:'Passive item',k:'Level '+(lv+1),t:pv.name,d:pv.desc})});
+  PASSIVES.forEach(pv=>{
+    const lv=G.pass[pv.id]||0;
+    if(lv<5)pool.push({type:'pass',id:pv.id,category:'Passive item',k:lv?`Level ${lv} → ${lv+1}`:'New item · Level 1',t:pv.name,d:pv.desc});
+  });
   choices=[];
-  const [ev]=availableEvolutions(G,recipes);
+  const eligible=availableEvolutions(G,recipes);
+  const ev=eligible.find(recipe=>recipe.i===G.trackedEvolution)??eligible[0];
   if(ev){
     const target=G.hero.skills[ev.i];
     choices.push({type:'evo',ev,target,category:'Evolution',t:ev.name,d:ev.d,k:'Evolves '+target.name});
   }
   const offerPaths=G.level-G.pending>=3&&!G.specialization;
-  $('levelup').querySelector('.blessing-hint').textContent=offerPaths
-    ? 'Pick one path for this run, or take another blessing to decide later.'
-    : 'Choose a card or press its number.';
+  $('blessingLevel').textContent='Level '+(G.level-G.pending);
+  const help=$('levelup').querySelector('.blessing-hint');
+  help.hidden=!offerPaths;
+  help.textContent='Choose one path, or take another blessing to decide later.';
   if(offerPaths){
     const spec=SPECIALIZATIONS[G.hero.id],ability=G.hero.skills[spec.slot];
     choices.unshift(...spec.paths.map(path=>({type:'specialization',path,
-      target:ability,category:'Specialization',t:path.name,d:path.description,k:ability.name+' · This run'})));
+      target:ability,category:'Specialization',t:path.name,d:path.description,perk:path.perk,k:ability.name})));
   }
   while(choices.length<3&&pool.length){const c=pool.splice(Math.floor(lootRoll()*pool.length),1)[0];if(!choices.some(x=>x.t===c.t))choices.push(c)}
-  if(!choices.length||offerPaths&&choices.length===2)choices.push({type:'heal',category:'Treat',t:'Kuih Muih',d:'Heal 40 HP.'});
+  if(!choices.length||offerPaths&&choices.length===2){
+    const restored=Math.min(40,Math.max(0,G.p.maxHp-G.p.hp));
+    const d=restored>0?'Restore '+Number(restored.toFixed(1))+' HP.':'You are already at full health.';
+    choices.push({type:'heal',category:'Treat',t:'Kuih Muih',d});
+  }
   $('ups').innerHTML='';
-  choices.forEach((c,i)=>{const b=document.createElement('button');b.className='up';b.id='up'+i;
+  choices.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.className='up';b.id='up'+i;
     const unlocked=newlyAvailableEvolutions(G,recipes,c);
-    const hint=unlocked.length?'Makes evolution available · '+unlocked.map(ev=>ev.name).join(', '):
-      c.evolution??'';
+    const hint=unlocked.length?'Unlocks '+unlocked.map(ev=>ev.name).join(', '):
+      c.evolution?'Evolves into '+c.evolution:'';
     b.dataset.category=c.category;
     const slot=c.target && (c.target.key || 'Basic');
     if(slot)b.dataset.slot=slot;
     const badge=slot && (c.target.key || c.type==='evo')?`<b class="up-slot">${slot}</b> `:'';
-    b.innerHTML=`<span class="up-meta"><strong>${badge}${c.category}</strong><kbd aria-label="Pick ${i+1}">${i+1}</kbd></span>
+    b.setAttribute('aria-keyshortcuts',String(i+1));
+    const artSlot=c.target?G.hero.skills.indexOf(c.target):-1;
+    const itemTiles={teh:0,sambal:1,kopi:2,nasi:3,kemboja:4,pelita:5,guli:6,heal:7};
+    if(artSlot>=0){
+      b.dataset.hero=G.hero.id;
+      b.style.setProperty('--skill-icon-position',skillIconPosition(G.hero.id,artSlot));
+    }else{
+      const item=c.type==='pass'?c.id:c.type;
+      const tile=itemTiles[item]??0;
+      b.style.setProperty('--stat-tile',(tile%4)*100/3+'% '+Math.floor(tile/4)*100+'%');
+    }
+    b.innerHTML=`<span class="up-art ${artSlot>=0?'up-skill-art':'up-stat-art'}" aria-hidden="true"></span><span class="up-meta"><strong>${badge}${c.category}</strong><kbd aria-label="Pick ${i+1}">${i+1}</kbd></span>
       <span class="up-tracking" hidden></span><span class="up-title">${c.t}</span>${c.metrics?`<span class="up-values">${c.metrics.map(value=>`<span>${value}</span>`).join('')}</span>`:
         `<span class="up-effect">${c.d}</span>`}
+      ${c.perk?`<span class="up-perk">${c.perk}</span>`:''}
       ${c.k?`<span class="up-rank">${c.k}</span>`:''}
+      ${c.castRank?`<span class="up-cast-rank">${c.castRank}</span>`:''}
       ${hint?`<span class="up-evolution${unlocked.length?' available':''}">${hint}</span>`:''}`;
     b.onclick=()=>pickUp(i);$('ups').appendChild(b)});
   const pin=$('recipePin'),remaining=recipes.filter(ev=>!G.evo[ev.i]);
-  pin.replaceChildren(new Option('No pin',''),...remaining.map(ev=>new Option(ev.name,String(ev.i))));
+  pin.replaceChildren(new Option('Choose a goal (optional)',''),...remaining.map(ev=>new Option(ev.name,String(ev.i))));
   pin.value=G.trackedEvolution===null?'':String(G.trackedEvolution);
   pin.disabled=!remaining.length;
   $('recipeTracker').hidden=pin.disabled;
@@ -1429,13 +1611,19 @@ function openLevelUp(){
   $('levelup').hidden=false;$('up0').focus({preventScroll:true});
 }
 function pickUp(i){
-  const c=choices[i];if(!c||!G.choosing)return;
+  const c=choices[i];if(!c||!G.choosing||$('levelup').hidden)return;
+  const previousHp=G.p.hp;
   if(c.type==='specialization'){G.specialization=c.path;G.technique=c.path.values}
-  else if(c.type==='evo'){applyEvolution(G,c.ev);banner('Evolved: '+c.ev.name+'!',3);juice(10,.1)}
+  else if(c.type==='evo'){applyEvolution(G,c.ev);juice(10,.1)}
   else if(c.type==='skill')G.ranks[c.i]++;
   else if(c.type==='pass'){G.pass[c.id]=(G.pass[c.id]||0)+1;PASSIVES.find(p=>p.id===c.id).apply(G.st,G);equipment.recalculate()}
   else G.p.hp=Math.min(G.p.maxHp,G.p.hp+40);
   $('levelup').hidden=true;G.choosing=false;audio.cue('blessing',true);updateSkillBar(true);cvs.focus&&cvs.focus();
+  if(c.type==='specialization')banner('Path chosen · '+c.path.name,3);
+  else if(c.type==='evo')banner('Evolved · '+c.ev.name,3);
+  else if(c.type==='skill')banner(c.t+' · Rank '+G.ranks[c.i],2);
+  else if(c.type==='pass')banner(c.t+' · Level '+G.pass[c.id],2);
+  else banner('Kuih Muih · '+(G.p.hp>previousHp?'+'+Number((G.p.hp-previousHp).toFixed(1))+' HP':'Full health'),2);
 }
 
 /* ---------- UI ---------- */
@@ -1473,7 +1661,9 @@ function updateMissionBriefing(){
   resume.disabled=!target;
   resume.textContent=target?'Continue expedition · '+STAGES[stageIndex(target)].name:coast+' complete';
   const S=STAGES[stagePick];
-  $('stageInfo').textContent=S.set+'.';$('stageTitle').textContent=S.name;
+  if(!art.isStagePrepared(S.id))void art.prepareStage(S.id).catch(()=>{});
+  $('stageInfo').textContent=S.story.opening;$('stageTitle').textContent=S.name;
+  $('stageTitle').closest('.stage-cover').style.setProperty('--stage-art','url("'+stageIllustration(S)+'")');
   $('stageChapter').textContent='Mission '+String(activeRoute.indexOf(S.id)+1).padStart(2,'0')+' / '+coast;
   $('stageBoss').textContent=S.boss.name;$('stageDuration').textContent=(S.bossAt||BOSS_AT)/60+' minutes'+(S.coinMul?' · '+S.coinMul+'× coins':'');
   const destinations=stageDestinations(S.id);
@@ -1501,10 +1691,7 @@ function updateMissionBriefing(){
 }
 const compactLobby=matchMedia('(max-width:700px), (max-width:940px) and (max-height:520px)');
 function fitLobby(){
-  const notes=$('openPatchNotes');
-  if(compactLobby.matches)document.querySelector('.menu-settings-panel').prepend(notes);
-  else document.querySelector('.menu-tools').prepend(notes);
-  delete $('menu').dataset.picker;
+  if(!compactLobby.matches)delete $('menu').dataset.picker;
 }
 fitLobby();
 listen(compactLobby,'change',fitLobby);
@@ -1537,22 +1724,14 @@ listen($('atlasLabels'),'select-mission',event=>{
   const id=event.detail,route=routeForStage(id,routePick);
   if(route)selectMission(route,id);
 });
-function setSkillArtwork(strip,id){
-  const art=heroArt[id];
-  const roster=art.portraitIndex!==undefined;
-  strip.classList.toggle('roster-abilities',roster);
-  strip.classList.toggle('nok-abilities',id==='nok');
-  strip.classList.toggle('lia-shadow-abilities',id==='lia');
-  strip.classList.toggle('pag-pag-abilities',id==='mira');
-  strip.classList.toggle('mingun-abilities',id==='nadi');
-  strip.classList.toggle('gold-sultan-abilities',id==='dani');
-  strip.style.setProperty('--icon-row',roster?art.portraitIndex*100/6+'%':art.idleIndex*25+'%');
-}
-function skillIconColumn(id,slot){return heroArt[id].portraitIndex===undefined?(slot-1)*100/3+'%':slot*25+'%'}
 const heroOwned=id=>UNLOCK_ALL||HEROES[id].price===0||SAVE.owned.includes(id);
 function updateMenuWallet(){
   $('coinsMenu').textContent=SAVE.coins;
   $('unlockHero').disabled=heroOwned(heroPick)||SAVE.coins<(HEROES[heroPick].price||200);
+  const h=HEROES[heroPick],bonus=runUpgradeStats(SAVE.heroUpgrades?.[heroPick]);
+  const stats=$('selectedHeroHp'),speed=Number((h.speed*bonus.speed).toFixed(1));
+  stats.textContent=(h.hp+bonus.health)+' HP · '+speed+' speed';
+  stats.title='Starting stats with permanent upgrades';
 }
 async function buyUpgrade(id,upgrade,offeredPrice){
   const result=await updateSave(save=>{
@@ -1578,11 +1757,12 @@ function showHero(id){
   document.documentElement.style.setProperty('--hero-accent',h.identity.color);
   const frame=menuFrame(h.id);
   $('summaryPortrait').style.backgroundPosition=menuPortraitPosition(frame);
-  setSkillArtwork($('heroSkills'),id);
   $('heroTitle').textContent=h.country+' / '+h.identity.title;
-  $('heroTrait').textContent=h.identity.name+' — '+h.identity.loop;
-  $('selectedHeroName').textContent=h.name;$('selectedHeroRole').title=h.identity.inspiration??'';$('selectedHeroRole').textContent=h.role+' · '+ELEMENTS[HERO_ELEMENTS[h.id]??'physical'].name;$('selectedHeroHp').textContent=h.hp+' HP · '+h.speed+' speed';
-  $('heroSkills').innerHTML=h.skills.map((s,i)=>`<button type="button" class="ability" aria-expanded="false" aria-controls="menuSkillDescription"><i class="ability-art${i?'':' basic'}" style="--icon-col:${skillIconColumn(id,i)};--portrait:${menuPortraitPosition(frame)}" aria-hidden="true"></i><kbd>${s.key||'AUTO'}</kbd><strong>${s.name}</strong></button>`).join('');
+  $('heroTraitIcon').style.setProperty('--skill-icon-position',skillIconPosition(id,SIGNATURE_ICON_SLOT));
+  $('heroTraitText').textContent=h.identity.name+' — '+h.identity.loop;
+  $('selectedHeroName').textContent=h.name;$('selectedHeroRole').title=h.identity.inspiration??'';$('selectedHeroRole').textContent=h.role+' · '+ELEMENTS[HERO_ELEMENTS[h.id]??'physical'].name;
+  $('heroSkills').dataset.hero=id;
+  $('heroSkills').innerHTML=h.skills.map((s,i)=>`<button type="button" class="ability" aria-expanded="false" aria-controls="menuSkillDescription"><span class="ability-plate"><span class="ability-art" style="--skill-icon-position:${skillIconPosition(id,i)}" aria-hidden="true"></span><kbd>${s.key||'AUTO'}</kbd></span><strong>${s.name}</strong></button>`).join('');
   $('menuSkillDescription').hidden=true;
   const owned=heroOwned(id),unlock=$('unlockHero');
   unlock.hidden=owned;unlock.textContent='Unlock · '+(h.price||200)+' coins';
@@ -1594,15 +1774,29 @@ let allRandom=false;
 const randomHero=()=>{const ids=Object.keys(HEROES).filter(heroOwned);return ids[Math.floor(Math.random()*ids.length)]};
 listen($('allRandom'),'click',()=>{allRandom=!allRandom;$('allRandom').setAttribute('aria-pressed',String(allRandom));updateStartButton()});
 async function playStage(id,si,veteran=veteranSelections.has(STAGES[si].id)){
-  if(allRandom){
-    const pick=randomHero();
-    try{if(!art.isHeroPrepared(pick))await art.prepareHero(pick);id=pick}catch{/* art failed to load: keep the current survivor */}
+  const run=G,request=++startRequest,stage=STAGES[si],pick=allRandom?randomHero():id;
+  const status=$('resultArtStatus');
+  if(!art.isStagePrepared(stage.id)||!art.isHeroPrepared(pick)){
+    status.textContent='Preparing '+stage.name+'…';status.hidden=false;
+    try{
+      const [hero]=await Promise.all([
+        art.isHeroPrepared(pick)?pick:art.prepareHero(pick).then(()=>pick,()=>id),
+        art.prepareStage(stage.id)
+      ]);
+      if(G!==run||request!==startRequest)return;
+      id=hero;
+    }catch{
+      if(G===run&&request===startRequest)status.textContent='Could not load '+stage.name+'. Choose the stage again to retry.';
+      return;
+    }
+  }else{
+    id=pick;
   }
   newGame(id,si,false,{veteran});
   if(allRandom)banner('All random · '+HEROES[id].name+' takes this stage',3);
 }
 function updateStartButton(){
-  $('practiceStart').hidden=!hasPractice(heroPick);$('practiceStart').disabled=false;$('practiceStart').textContent='Practice';
+  $('practiceStart').hidden=!hasPractice(heroPick);$('practiceStart').disabled=false;$('practiceStart').textContent='Practice signature';
   $('start').disabled=!(allRandom||heroOwned(heroPick))||!stageOpen(routePick,STAGES[stagePick].id);
   $('start').textContent=(allRandom?'Random · ':'')+'Enter '+STAGES[stagePick].name;
 }
@@ -1613,25 +1807,43 @@ listen($('heroSkills'),'click',event=>{
   for(const skill of buttons)skill.setAttribute('aria-expanded',String(expanded && skill===button));
   const description=$('menuSkillDescription');
   const slot=buttons.indexOf(button),recipe=EVOS[heroPick].find(ev=>ev.i===slot);
-  description.textContent=HEROES[heroPick].skills[slot].desc;
+  $('menuSkillEffect').textContent=HEROES[heroPick].skills[slot].desc;
+  const evolution=$('menuSkillEvolution');
+  evolution.hidden=!recipe;
   if(recipe){
     const item=PASSIVES.find(p=>p.id===recipe.item);
-    description.textContent+=' Rank 5 + '+item.name+' Lv. 1 → '+recipe.name+'. '+recipe.d;
+    evolution.textContent='Evolution · Rank 5 + '+item.name+' Lv. 1 → '+recipe.name+'. '+recipe.d;
+  }
+  const spec=SPECIALIZATIONS[heroPick], paths=$('menuSkillPaths');
+  paths.hidden=spec.slot!==slot;paths.open=false;
+  if(!paths.hidden){
+    paths.querySelector('dl').replaceChildren(...spec.paths.flatMap(path=>{
+      const name=document.createElement('dt'),detail=document.createElement('dd');
+      name.textContent=path.name;detail.textContent=path.description;
+      if(path.perk){
+        const perk=document.createElement('span');
+        perk.textContent=path.perk;detail.append(perk);
+      }
+      return [name,detail];
+    }));
   }
   description.hidden=!expanded;
 });
 const skEls=[];
 function buildSkillBar(){
   const box=$('skills');box.innerHTML='';skEls.length=0;
+  box.dataset.hero=G.hero.id;
+  $('pauseAutoModeField').hidden=!!G.practice;
+  pauseAutoMode.replaceChildren(...AUTO_MODES.map(({n,set},index)=>new Option(set?.length
+    ?set.map(slot=>G.hero.skills[slot].name).join(' + '):n==='ALL'?'All skills':'Off',String(index))));
   G.hero.skills.forEach((s,i)=>{if(i===0)return;
     const el=ELEMENTS[skillElement(G.hero.id,i)];
     const b=document.createElement('button');b.className='sk'+(s.ult?' ult':'');b.id='sk'+i;b.title=s.name+' ('+el.name+'): '+s.desc;
-    b.style.setProperty('--icon-col',skillIconColumn(G.hero.id,i));
-    const cooldown='<span class="cdn"></span>';
-    const timers=G.hero.id==='dani'&&i===2
-      ?`<span class="skill-timers" aria-hidden="true">${cooldown}<span class="buff-time" hidden></span></span>`
-      :cooldown;
-    b.innerHTML=`<span class="skill-art" aria-hidden="true"></span><span class="key">${s.key}</span><span class="el" style="color:${el.color}" aria-hidden="true">${el.glyph}</span><span class="nm">${s.name}</span><span class="rk"></span><span class="cd"></span>${timers}`;
+    b.type='button';b.setAttribute('aria-keyshortcuts',s.key);
+    b.style.setProperty('--skill-icon-position',skillIconPosition(G.hero.id,i));
+    const timedSkill=G.hero.id==='dani'&&i===2||G.hero.id==='nadi'&&i===4;
+    const buff=timedSkill?'<span class="buff-time" hidden></span>':'';
+    b.innerHTML=`<span class="skill-art" aria-hidden="true"></span><span class="key">${s.key}</span><span class="el" style="color:${el.color}" aria-hidden="true">${el.glyph}</span><span class="nm">${s.name}</span><span class="rk"></span><span class="cd" aria-hidden="true"></span><span class="skill-timers" aria-hidden="true"><span class="cdn"></span>${buff}</span>`;
     b.addEventListener('click',()=>{if(G&&!G.paused&&!G.choosing&&!G.lootModal&&!G.over)tryCast(i)});
     box.appendChild(b);skEls[i]={b,cd:b.querySelector('.cd'),cdn:b.querySelector('.cdn'),rk:b.querySelector('.rk'),buff:b.querySelector('.buff-time')}});
   const ab=document.createElement('button');ab.className='sk auto';ab.id='autobtn';ab.title='Toggle auto-cast (T)';
@@ -1640,33 +1852,56 @@ function buildSkillBar(){
 }
 let lastHud={};
 function updateSkillBar(force){
+  const lotus=G.hero.id==='nadi'?G.roster.nadi?.lotus:null;
   for(let i=1;i<5;i++){const el=skEls[i];if(!el)continue;const s=G.hero.skills[i];
     const identity=G.hero.identity,state=G.identity;
     const empowered=(state.ready??state.charge>=identity.max)&&identity.key.split(' / ').includes(s.key);
-    const dust=el.buff?goldDustBuff(G):null;
-    el.b.classList.toggle('empowered',empowered||!!dust);
-    el.b.classList.toggle('chain-next',G.hero.id==='nok'&&state.charge>0&&i<4&&i!==state.lastSkill);
+    const lotusActive=i===4&&!!lotus;
+    const flight=i===4&&G.hero.id==='sari'?G.sea.kerisFlight:null;
+    const active=lotusActive?lotus:el.buff?goldDustBuff(G):null;
+    const kneeString=G.hero.id==='nok'&&i===3?G.sea.kneeString:null;
+    el.b.classList.toggle('empowered',empowered||!!active||kneeString?.count===2);
     const path=G.specialization&&SPECIALIZATIONS[G.hero.id].slot===i?G.specialization:null;
     const evolution=G.evo[i]&&EVOS[G.hero.id].find(ev=>ev.i===i);
     if(force&&(path||evolution)){
       el.b.querySelector('.nm').textContent=path?.name||evolution.name;
-      el.b.title=[s.name,path&&path.name+'. '+path.description,evolution&&evolution.name+'. '+evolution.d].filter(Boolean).join(' · ');
+      el.b.title=[s.name,path&&[path.name+'.',path.description,path.perk].filter(Boolean).join(' '),evolution&&evolution.name+'. '+evolution.d].filter(Boolean).join(' · ');
     }
-    el.b.setAttribute('aria-label',[s.key+' '+s.name,path?.name,evolution?.name,empowered&&identity.name+' ready'].filter(Boolean).join(' · '));
     if(el.buff){
-      const seconds=dust?Math.ceil(dust.until-G.t):0;
-      const buffLabel=dust?seconds+'s':'';
+      const seconds=active?Math.max(1,Math.ceil(active.until-G.t)):0;
+      const buffLabel=active?seconds+'s':'';
       if(el.buff.textContent!==buffLabel){
         el.buff.textContent=buffLabel;
-        el.buff.hidden=!dust;
-        if(dust)el.b.setAttribute('aria-description',`Buff active for ${seconds} more ${seconds===1?'second':'seconds'}`);
+        el.buff.hidden=!active;
+      }
+      const activeName=lotusActive?'Lotus':deepGoldLauncher(G)?'Rivet launcher and Gold Dust':'Buff';
+      const description=active?`${activeName} active for ${seconds} more ${seconds===1?'second':'seconds'}`:null;
+      if(el.b.getAttribute('aria-description')!==description){
+        if(description)el.b.setAttribute('aria-description',description);
         else el.b.removeAttribute('aria-description');
       }
     }
-    let frac,label='';
-    if(s.ult){frac=G.practice?.noCooldown?0:1-G.ult/G.hero.ultNeed;el.b.classList.toggle('ready',frac<=0);label=frac>0?Math.round((1-frac)*100)+'%':''}
-    else{const full=castCooldown(s,equipmentCastRank(G,i,G.ranks[i]),G.st.cd),remaining=remainingSkillCooldown(G,i);frac=remaining/full;label=remaining>0?Math.ceil(remaining):''}
-    el.cd.style.setProperty('--p',frac.toFixed(3));if(el.cdn.textContent!=String(label))el.cdn.textContent=label;
+    let frac,label='',availability='Ready';
+    if(s.ult){
+      frac=G.practice?.noCooldown?0:1-G.ult/G.hero.ultNeed;
+      el.b.classList.toggle('ready',frac<=0&&!lotusActive&&!flight);
+      if(lotusActive){frac=0;availability='Active · aim Hand of Buddha to steer'}
+      else if(flight){
+        frac=0;label=Math.ceil(flight.duration-flight.age)+'s';
+        availability='Keris in flight · '+label+' remaining';
+      }
+      else if(frac>0){label=Math.round((1-frac)*100)+'%';availability=label+' charged'}
+    }else{
+      const full=castCooldown(s,equipmentCastRank(G,i,G.ranks[i]),G.st.cd),remaining=remainingSkillCooldown(G,i);
+      frac=remaining/full;
+      if(remaining>0){label=String(Math.ceil(remaining));availability='Cooldown '+label+'s'}
+    }
+    el.cd.style.setProperty('--p',frac.toFixed(3));
+    if(el.cdn.textContent!==label)el.cdn.textContent=label;
+    const nextKnee=kneeString?.count===2?'Bonus knee':'Right knee';
+    const signatureReady=kneeString?nextKnee:empowered&&identity.name!==s.name?identity.name+' ready':null;
+    const accessibleLabel=[s.key+' '+s.name,path?.name,evolution?.name,availability,signatureReady].filter(Boolean).join(' · ');
+    if(el.b.getAttribute('aria-label')!==accessibleLabel)el.b.setAttribute('aria-label',accessibleLabel);
     if(force)el.rk.textContent='r'+G.ranks[i]}
 }
 // DPS over the last few seconds of game time (pauses don't dilute it); overkill is not counted.
@@ -1692,12 +1927,23 @@ function updateHud(){
   $('hpFill').style.width=(Math.max(0,G.p.hp)/G.p.maxHp*100).toFixed(1)+'%';
   set('hpValue',Math.ceil(Math.max(0,G.p.hp))+' / '+G.p.maxHp+' HP');
   const identity=G.hero.identity,state=G.identity,ready=state.ready??state.charge>=identity.max;
-  set('signatureName',identity.name);set('signatureValue',state.detail??(Math.floor(state.charge)+' / '+identity.max+(state.window>0?' · '+state.window.toFixed(1)+'s':'')));
-  set('signatureHint',state.releaseT>0?'RELEASED · '+identity.name:ready?identity.ready:identity.hint);
+  const nok=G.hero.id==='nok',kneeString=nok?G.sea.kneeString:null;
+  const value=nok?(kneeString?kneeString.count+' / 3 · '+Math.max(0,kneeString.until-G.t).toFixed(1)+'s':''):state.detail??(Math.floor(state.charge)+' / '+identity.max+(state.window>0?' · '+state.window.toFixed(1)+'s':''));
+  set('signatureName',identity.name);set('signatureValue',value);
+  const nadi=G.hero.id==='nadi'?G.roster.nadi:null;
+  const canSendFlurry=ready&&!!nadi?.barrage&&remainingSkillCooldown(G,2)<=0;
+  let hint=ready?identity.ready:identity.hint;
+  if(canSendFlurry)hint='E · Send the flurry';
+  else if(nadi?.lotus)hint=ready?'E · Steer and boost lotus':'E · Steer the lotus';
+  if(state.releaseT>0)hint='RELEASED · '+identity.name;
+  if(kneeString)hint=kneeString.count===2?'F · Bonus knee':'F · Right knee';
+  set('signatureHint',hint);
   $('signatureFill').style.width=(state.charge/identity.max*100)+'%';
   $('signatureMeter').setAttribute('aria-valuenow',String(Math.floor(state.charge)));
   $('signatureMeter').setAttribute('aria-valuemax',String(identity.max));
-  $('signature').classList.toggle('charged',ready);
+  $('signature').classList.toggle('charged',ready||kneeString?.count===2);
+  $('signature').classList.toggle('released',state.releaseT>0);
+  $('signature').classList.toggle('show-hint',canSendFlurry||!!nadi?.lotus||!!kneeString||G.hero.id==='sari'&&ready);
   $('skills').inert=G.paused||G.choosing||G.lootModal||G.over;$('pauseButton').disabled=G.choosing||G.over||G.paused||!!G.lootModal;
   const bb=G.raidBoss&&!G.raidBoss.dead?G.raidBoss:G.boss;
   if(bb&&!bb.dead){
@@ -1717,7 +1963,7 @@ function runStats(extra=[]){
 }
 const canEndRun=()=>G&&!G.practice&&!G.over&&!G.won&&(G.clock>=END_RUN_AT||G.cleared);
 // The boss kill pauses on a choice: bank the clear now, or keep fighting a harder stage and bank it later.
-function offerHardMode(){G.choosing=true;$('bossChoice').hidden=false;$('hardModeGo').focus()}
+function offerHardMode(){G.choosing=true;$('bossClearPlace').textContent=G.stage.boss.name+' defeated in '+G.stage.name+'.';$('bossChoice').hidden=false;$('hardModeGo').focus()}
 function closeBossChoice(){if(!G?.won||G.over||$('bossChoice').hidden)return false;$('bossChoice').hidden=true;G.choosing=false;return true}
 $('claimVictory').onclick=()=>{if(closeBossChoice())endGame(true)};
 $('hardModeGo').onclick=()=>{
@@ -1729,9 +1975,17 @@ $('hardModeGo').onclick=()=>{
 };
 function togglePause(){
   if(!G||G.over||G.choosing||G.lootModal)return;
-  G.paused=!G.paused;audio.setPaused(G.paused);keys.clear();$('pause').hidden=!G.paused;
+  G.paused=!G.paused;audio.setPaused(G.paused);clearInput();$('pause').hidden=!G.paused;
   if(G.paused){
+    conversations.close(G);
     $('pauseEndRun').hidden=$('endRunHelp').hidden=!canEndRun();
+    const notes=G.world.landmarks.filter(site=>G.exploration.visited.includes(site.id)&&G.stage.story.discoveries[site.id]);
+    $('fieldNotesPanel').hidden=G.practice||!notes.length;
+    $('fieldNotes').replaceChildren(...notes.map(site=>{
+      const item=document.createElement('li');
+      item.textContent=site.name+' · '+G.stage.story.discoveries[site.id];
+      return item;
+    }));
     renderRunStats($('pstats'),runStats());$('resume').focus();
   }else cvs.focus({preventScroll:true});
   updateHud();
@@ -1740,7 +1994,7 @@ async function endGame(won,reason){
   won||=!!G?.cleared;
   audio.setPaused(true);
   if(!G?.practice&&!G?.over){if(won)audio.cue('victory',true);else if(reason!=='retired')audio.cue('defeat',true)}
-  if(G.practice){G.over=true;$('practiceTitle').textContent='Practice ended';$('practiceRetry').focus();return}
+  if(G.practice){G.over=true;clearSariKerisFlight(G);$('practiceTitle').textContent='Practice ended';$('practiceRetry').focus();return}
   if(G.over)return;
   const run=G,S=run.stage,bonus=won?S.clearCoins:0;
   const boss=run.raidBoss||run.boss;
@@ -1764,6 +2018,10 @@ async function endGame(won,reason){
       sources:damageSources,
       seed:run.setup.seed.toString(16).toUpperCase().padStart(8,'0'),veteran:run.setup.veteran,medal
     }};
+  $('rewardCard').replaceChildren();
+  $('postcardReward').hidden=true;
+  $('alternateRoute').hidden=true;
+  $('routeChoices').hidden=true;
   if(!won)results.show(summary);
   run.payoutSaved=await updateSave(save=>{
     if(!won)return saveWallet(save,{coins:save.coins+payout});
@@ -1776,8 +2034,18 @@ async function endGame(won,reason){
     const victory=campaignVictory(run.campaignRoute,{...save,cleared});
     const next=STAGES[stageIndex(victory.next)];
     run.continuation=next?{route:victory.route,stage:next.id}:null;
-    if(G===run)results.show({...summary,victoryTitle:victory.title,hasNext:!!next,
-      victoryText:[victory.text,next&&'Next stop: '+next.name+'. '+next.set+'.'].filter(Boolean).join(' ')});
+    if(G===run){
+      const fresh=!save.cleared.includes(S.id);
+      if(fresh)$('rewardCard').append(postcard(S));
+      $('postcardReward').hidden=!fresh;
+      $('routeChoices').hidden=false;
+      if(next)routeButton($('next'),next,victory.route);
+      run.alternateRoute=victory.alternate;
+      if(victory.alternate)routeButton($('alternateRoute'),STAGES[stageIndex(victory.alternate.stage)],victory.alternate.route);
+      $('alternateRoute').hidden=!victory.alternate;
+      results.show({...summary,victoryTitle:victory.title,hasNext:!!next,victoryText:victory.text});
+      if(fresh){$('endt').focus({preventScroll:true});$('end').scrollTop=0}
+    }
     return true;
   });
   if(!G){updateMissionBriefing();shop.refresh()}
@@ -1795,19 +2063,20 @@ $('unlockHero').onclick=async()=>{
 };
 let startRequest=0;
 async function launch(practice){
-  const random=allRandom&&!practice,id=random?randomHero():heroPick,stage=stagePick,request=++startRequest,button=$(practice?'practiceStart':'start');
-  const veteran=!practice&&veteranSelections.has(STAGES[stage].id);
+  const random=allRandom&&!practice,id=random?randomHero():heroPick,stage=practice?0:stagePick,request=++startRequest,button=$(practice?'practiceStart':'start');
+  const mission=STAGES[stage],veteran=!practice&&veteranSelections.has(mission.id);
   updateStartButton();
   if($('upgradeShop').open||(practice?!hasPractice(id):!heroOwned(id)||!stageOpen(routePick,STAGES[stage].id)))return;
-  if(!art.isHeroPrepared(id)){
-    button.disabled=true;button.textContent='Preparing '+HEROES[id].name+'…';
-    try{await art.prepareHero(id)}
-    catch{if(request===startRequest){button.disabled=false;button.textContent='Retry loading '+HEROES[id].name}return}
+  if(!art.isHeroPrepared(id)||!art.isStagePrepared(mission.id)){
+    const subject=art.isStagePrepared(mission.id)?HEROES[id].name:mission.name;
+    button.disabled=true;button.textContent='Preparing '+subject+'…';
+    try{await Promise.all([art.prepareHero(id),art.prepareStage(mission.id)])}
+    catch{if(request===startRequest){button.disabled=false;button.textContent='Retry loading '+subject}return}
     if(request!==startRequest)return;
   }
   updateStartButton();
   if($('upgradeShop').open)return;
-  $('menu').hidden=true;newGame(id,practice?0:stage,practice,{veteran});audio.cue('start',true);
+  $('menu').hidden=true;newGame(id,stage,practice,{veteran});audio.cue('start',true);
   if(random)banner('All random · '+HEROES[id].name+' takes this stage',3);
 }
 $('start').onclick=()=>launch(false);
@@ -1829,34 +2098,39 @@ $('pauseButton').onclick=togglePause;
 $('helpButton').onclick=()=>{$('helpButton').closest('details').open=false;$('controls').showModal()};
 $('quit').onclick=toMenu;
 $('pauseEndRun').onclick=()=>{if(canEndRun()&&G.paused)endGame(false,'retired')};
-$('again').onclick=()=>{$('end').hidden=true;playStage(G.hero.id,G.si,G.setup.veteran)};
+$('again').onclick=()=>{if(G?.over)playStage(G.hero.id,G.si,G.setup.veteran)};
 $('replaySetup').onclick=()=>{
   if(!G?.over||G.practice)return;
   newGame(G.hero.id,G.si,false,G.setup);
   audio.cue('start',true);
 };
-$('next').onclick=()=>{
-  if(!G?.over||$('next').hidden)return;
-  const next=G.continuation;
-  if(!next)return;
-  routePick=next.route;stagePick=stageIndex(next.stage);playStage(G.hero.id,stagePick);
-};
+for(const [id,property] of [['next','continuation'],['alternateRoute','alternateRoute']]){
+  $(id).onclick=()=>{
+    const next=G?.[property];
+    if(!G?.over||$(id).hidden||!next)return;
+    routePick=next.route;stagePick=stageIndex(next.stage);playStage(G.hero.id,stagePick);
+  };
+}
 $('tomenu').onclick=toMenu;
-listen(document,'visibilitychange',()=>{if(document.hidden&&G&&!G.paused&&!G.over&&!G.choosing)togglePause()});
+listen(document,'visibilitychange',()=>{
+  if(!document.hidden)return;
+  clearInput();
+  if(G&&!G.paused&&!G.over&&!G.choosing)togglePause();
+});
 
 
 const api={signatureReleased(){
   if(G.practice&&!G.practice.complete){
     G.practice.complete=true;
   }
-},withCastEffects,audio,canvas:cvs,clearInput(){keys.clear();joy=null;},safePoint,moveOnMap,walkable,clearLine,enemyProjectile,get G(){return G},get W(){return W},get H(){return H},get SC(){return SC},HEROES,EVOS,HOOKS,CAST,nearest,each,hit,resolveHitFeedback,rm,text,juice,aimDir,combo,ring,TAU,puff,banner,rand,random,lootRoll,visualRand,AUTO,GHOSTS,$,makeGhost,showBossBar,hideBossBar,hurtPlayer,tryCast,updateSkillBar,addXP,dropCoin};
+},withCastEffects,audio,canvas:cvs,clearInput,safePoint,moveOnMap,walkable,clearLine,enemyProjectile,get G(){return G},get W(){return W},get H(){return H},get SC(){return SC},HEROES,EVOS,HOOKS,CAST,nearest,each,hit,resolveHitFeedback,rm,text,juice,aimDir,movementInput,combo,ring,TAU,puff,banner,rand,random,lootRoll,visualRand,AUTO,GHOSTS,$,makeGhost,showBossBar,hideBossBar,hurtPlayer,tryCast,updateSkillBar,addXP,dropCoin};
 installHeroes(api);
 installAsha(api);
 installMira(api);
 installDani(api);
 installVanna(api);
 installKeo(api);
-installNadi(api);
+const deflectStillPalm=installNadi(api);
 installLia(api);
 installIdentities(api);
 const equipment=installEquipment(api);
@@ -1867,6 +2141,7 @@ installHunt(api,encounters);
 installWard(api,encounters);
 installCharms(api);
 api.eventActive=encounters.active;
+installSariKeris(api);
 const raid=installRaid(api);
 const night=installNightFoes(api);
 updateMissionBriefing();
@@ -1882,11 +2157,12 @@ const shop=installUpgradeShop({
   },signal:controller.signal,buy:buyUpgrade,
   read:id=>({coins:SAVE.coins,levels:SAVE.heroUpgrades?.[id],owned:heroOwned(id)})
 });
+const album=installAlbum(STAGES,()=>SAVE,controller.signal);
 const results=installRunResults({openShop:shop.openFor,wallet:id=>({coins:SAVE.coins,levels:SAVE.heroUpgrades?.[id]}),signal:controller.signal});
 listen(window,'storage',event=>{
   if(event.key!==SAVE_KEY&&event.key!==null)return;
   const previous=SAVE;
-  SAVE=readSave(SAVE);updateMenuWallet();shop.refresh();results.refresh();
+  SAVE=readSave(SAVE);updateMenuWallet();shop.refresh();results.refresh();album.refresh();
   if(!G)$('veteranMedal').hidden=!SAVE.veteranMedals.includes(STAGES[stagePick].id);
   if(!G&&(previous.cleared.join()!==SAVE.cleared.join()||previous.retainedStages.join()!==SAVE.retainedStages.join()))updateMissionBriefing();
 });
@@ -1906,7 +2182,7 @@ return {
       for(const e of G.enemies)if(!e.dead&&!walkable(e.x,e.y,e.r))Object.assign(e,safePoint(e.x,e.y,e.r));
       if(!G.practice&&!G.paused&&!G.choosing&&!G.lootModal&&!G.over)explore();
     }
-    G.shake=Math.max(0,G.shake-dt*40);equipment.sync();encounters.sync();jetty.sync();wau.sync();updateHud();
+    G.shake=Math.max(0,G.shake-dt*40);equipment.sync();encounters.sync();jetty.sync();wau.sync();syncQuestToggle();conversations.update(G);updateHud();
   },
   destroy(){$('upgradeShop').close();audio.destroy();controller.abort();G=null}
 };

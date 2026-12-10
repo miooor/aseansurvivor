@@ -5,7 +5,7 @@ export interface WauLookout extends MapRect {station:MapPoint;radius:number;wind
 export interface Landmark extends MapPoint {id:string;name:string;reward:number;featured?:boolean}
 type Landform = ReturnType<typeof import('./regional-landforms.js').buildElevation>['landforms'][number];
 export interface World {
-  id:string;name:string;signature:string;landmarks:Landmark[];
+  id:string;name:string;byway:{name:string;frame:number;plot:MapRect;road:number[][]};signature:string;landmarks:Landmark[];
   buildings:MapRect[];trees:(MapPoint&{frame:number})[];blockers:MapRect[];
   waters:MapRect[];bridges:MapRect[];rocks:MapRect[];paddies:number[][];roads:number[][][];
   courts:{x:number;y:number;rx:number;ry:number;surface:'earth'|'stone'}[];

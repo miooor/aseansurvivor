@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {SPECIALIZATIONS} from '../src/content/specializations.js';
+import {createWorld} from '../src/content/world.js';
 import {installIdentities} from '../src/game/hero-identities.js';
 import {COIN_RAIN_RADIUS,goldDustBuff,goldSpinMoveMultiplier,installDani} from '../src/game/heroes/dani.js';
 import {renderSkill} from '../src/game/skill-audio.js';
 import {drawDani} from '../src/scenes/heroes/dani.ts';
 
-function setup(){
-  const HOOKS={newGame:[],cleanup:[],update:[],dmgMul:[],hit:[],parry:[],cast:[]};
+function setup(world){
+  const HOOKS={newGame:[],cleanup:[],update:[],dmgMul:[],defeat:[],hit:[],parry:[],cast:[]};
   const g={roster:{},identity:{},p:{x:0,y:0,face:[1,0],invuln:0},cds:[0,0,0,0],fx:[],projs:[],enemies:[],evo:{},
     t:0,raid:null,technique:SPECIALIZATIONS.dani.base};
   const contacts=[],sounds=[];
   let releases=0;
-  const api={G:g,HOOKS,HEROES:{},CAST:{},AUTO:{},aimDir:()=>[1,0],rm:r=>1+.25*(r-1),
-    text(){},signatureReleased(){releases++},clearLine:()=>true,
+  let aim=[1,0];
+  const api={G:g,HOOKS,HEROES:{},CAST:{},AUTO:{},aimDir:()=>aim,rm:r=>1+.25*(r-1),
+    text(){},signatureReleased(){releases++},clearLine:world?.clearLine??(()=>true),walkable:world?.walkable??(()=>true),
     withCastEffects(_slot,cast,rank){return cast(rank)},
     audio:{play(hero,slot){sounds.push({hero,slot,t:g.t})}},
     each(x,y,r,apply){for(const e of g.enemies)if(!e.dead&&Math.hypot(e.x-x,e.y-y)<r+e.r)apply(e,e.x-x,e.y-y)},
@@ -23,7 +25,7 @@ function setup(){
   installIdentities(api);
   g.hero=api.HEROES.dani;
   HOOKS.newGame.forEach(f=>f(g));
-  return {g,contacts,sounds,hit:api.hit,releases:()=>releases,cast:(slot,rank=1)=>api.CAST.dani[slot](rank),
+  return {g,contacts,sounds,hit:api.hit,aim:(x,y)=>{aim=[x,y]},releases:()=>releases,cast:(slot,rank=1)=>api.CAST.dani[slot](rank),
     enemy(x,y){const e={x,y,r:8,hp:1000};g.enemies.push(e);return e},
     advance(seconds){const end=g.t+seconds;
       while(g.t<end-1e-8){const dt=Math.min(.05,end-g.t);g.t+=dt;HOOKS.update.forEach(f=>f(dt));
@@ -31,6 +33,7 @@ function setup(){
         g.fx=g.fx.filter(fx=>fx.life>0);
       }
     },
+    defeat(e){HOOKS.defeat.forEach(f=>f(e))},
     cleanup(){HOOKS.cleanup.forEach(f=>f())}};
 }
 
@@ -171,6 +174,86 @@ test('Gold Dust adds damage and fire rate, expires, and never moves the player',
   advance(5.5);
   assert.equal(goldDustBuff(g),null);
   hit(e,100,{slot:0});assert.equal(e.hp,550);
+});
+
+test('Deep Gold locks the cast direction and damages the closest contact in its firing lane',()=>{
+  const {g,aim,cast,enemy,hit,advance,contacts}=setup();
+  g.technique=SPECIALIZATIONS.dani.paths[0].values;
+  const rear=enemy(130,0),front=enemy(100,0),offLane=enemy(100,65);
+  g.p.moving=true;g.p.face=[0,1];
+  cast(2,3);
+  assert.equal(goldDustBuff(g).until,7);
+  assert.equal(goldDustBuff(g).fireRate,1.25);
+  assert.equal(goldDustBuff(g).damage,1.25);
+  aim(0,-1);
+  Object.assign(g.p,{x:-100,y:200,face:[0,-1]});
+  advance(.4);
+  assert.deepEqual(contacts,[{e:front,damage:12,slot:2}]);
+  assert.equal(rear.hp,1000);
+  assert.equal(offLane.hp,1000);
+  hit(offLane,100,{slot:4});
+  assert.equal(offLane.hp,875);
+  hit(offLane,100,{origin:'item'});
+  assert.equal(offLane.hp,775);
+});
+
+test('Deep Gold clips the lane to real map blockers and cannot shoot through a house',()=>{
+  const world=createWorld(),house=world.buildings.find(b=>b.id==='house-b');
+  const {g,cast,enemy,contacts,advance}=setup(world);
+  Object.assign(g.p,{x:house.x-100,y:house.y+house.h/2});
+  g.technique=SPECIALIZATIONS.dani.paths[0].values;
+  const before=enemy(g.p.x+60,g.p.y),beyond=enemy(house.x+house.w+20,g.p.y);
+  cast(2);
+  assert.ok(g.roster.dani.launcher.length>70&&g.roster.dani.launcher.length<100);
+  advance(.4);
+  assert.equal(contacts.length,1);
+  assert.equal(contacts[0].e,before);
+  before.dead=true;
+  advance(2);
+  assert.equal(beyond.hp,1000);
+});
+
+test('Only Deep Gold deploys, and its launcher and shot clear on recast, expiry, raid change, victory and cleanup',()=>{
+  const {g,aim,cast,enemy,advance,defeat,cleanup}=setup();
+  const s=()=>g.roster.dani;
+  cast(2);
+  assert.equal(s().launcher,null);
+  g.technique=SPECIALIZATIONS.dani.paths[1].values;
+  cast(2);
+  assert.equal(s().launcher,null);
+  assert.equal(goldDustBuff(g).fireRate,1.8);
+  assert.equal(goldDustBuff(g).moveSpeed,1.1);
+
+  g.technique=SPECIALIZATIONS.dani.paths[0].values;
+  g.evo[2]=true;
+  const upLane=enemy(0,-120),oldLane=enemy(220,0);
+  cast(2,5);
+  assert.equal(goldDustBuff(g).until,10);
+  advance(.25);
+  assert.ok(s().launcher.shot);
+  aim(0,-1);
+  cast(2,5);
+  assert.equal(s().launcher.shot,null);
+  advance(.55);
+  assert.equal(upLane.hp,984);
+  assert.equal(oldLane.hp,1000);
+  advance(9.45);
+  assert.equal(s().launcher,null);
+  assert.equal(goldDustBuff(g),null);
+
+  cast(2);
+  g.raid={};
+  advance(.01);
+  assert.equal(s().launcher,null);
+  cast(2);
+  g.raidBoss=enemy(100,-100);
+  defeat(g.raidBoss);
+  assert.equal(s().launcher,null);
+  g.raid=null;
+  cast(2);
+  assert.ok(s().launcher);
+  cleanup();
+  assert.equal(s().launcher,null);
 });
 
 test('Rain picks the largest nearby cluster even when aiming away from it',()=>{

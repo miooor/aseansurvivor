@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Stage environment review</title><style>body{margin:20px;background:#102024;color:#eee9dc;font:15px system-ui}button,select{padding:10px;background:#234146;color:white;border:1px solid #79b7ad}iframe{width:100%;height:650px;border:0}pre{white-space:pre-wrap}</style><h1>Stage environment review</h1><select id="stage" aria-label="Stage"></select> <select id="landmark" aria-label="Landmark"></select> <button id="preview" disabled>Preview environment</button> <button id="run" disabled>Run stage checks</button><details><summary>Verification report</summary><pre id="report">Loading…</pre></details><iframe id="game" title="Stage under test" src="../index.html"></iframe><script type="module">
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Stage environment review</title><style>body{margin:20px;background:#102024;color:#eee9dc;font:15px system-ui}button,select{padding:10px;background:#234146;color:white;border:1px solid #79b7ad}iframe{width:100%;height:650px;border:0}pre{white-space:pre-wrap}</style><h1>Stage environment review</h1><select id="stage" aria-label="Stage"></select> <select id="landmark" aria-label="Landmark"></select> <button id="preview" disabled>Preview environment</button> <button id="run" disabled>Run stage checks</button><details><summary>Verification report</summary><pre id="report">Loading…</pre></details><iframe id="game" title="Stage under test" src="../index.html?test-art"></iframe><script type="module">
 import {STAGES} from '../src/content/core.js';
 import {createWorld,WORLD_SIZE,HALF} from '../src/content/world.js';
 import {STAGE_PROPS,STAGE_SCENES} from '../src/content/stage-scenes.ts';
@@ -13,16 +13,31 @@ import {checkNightFoes} from './night-foes.js';
 import {checkJohorRhythm} from './johor-rhythm.js';
 import {checkVeteranRuns} from './veteran-runs.js';
 import {checkRajaToyolRunners} from './raja-toyol-runners.js';
+import {checkPopulationMotion,checkStagePopulation} from './stage-population.js';
 const $=id=>document.getElementById(id),frame=$('game');let rt;
 for(const [i,s]of STAGES.entries())$('stage').add(new Option(s.name,String(i)));
 function choices(){const w=createWorld(STAGES[Number($('stage').value)].id);$('landmark').replaceChildren();for(const [i,s]of w.landmarks.entries())$('landmark').add(new Option(s.name,String(i)))}choices();$('stage').onchange=choices;
-const ready=setInterval(()=>{rt=frame.contentWindow.__asean;if(rt){clearInterval(ready);$('preview').disabled=$('run').disabled=false}},100);
+const ready=setInterval(()=>{rt=frame.contentWindow.__asean;if(rt){clearInterval(ready);$('preview').disabled=$('run').disabled=$('population').disabled=false}},100);
+function populationChecks(){
+  return STAGES.flatMap((stage,index)=>{
+    rt.newGame('ustaz',index,false,{seed:1});
+    rt.scene.update(0,0);
+    const coverage=checkStagePopulation(rt.G.world,rt.scene.terrain.scenery,STAGE_PROPS.sampan);
+    return [
+      {name:stage.name+' populates walkable sectors and landmark approaches safely',...coverage},
+      ...checkPopulationMotion(rt,stage,index,frame.contentWindow)
+    ];
+  });
+}
 $('preview').onclick=()=>{rt.toMenu();rt.newGame('ustaz',Number($('stage').value));const g=rt.G,s=g.world.landmarks[Number($('landmark').value)];Object.assign(g.p,{x:s.x,y:s.y,invuln:999});g.auto=false;g.cds[0]=999;g.spawnT=g.durianT=999;frame.contentDocument.getElementById('menu').hidden=true;rt.makeGhost(g.world.signature,s.x+180,s.y+50);rt.scene.update(0,50);g.paused=true;frame.contentDocument.getElementById('banner').classList.remove('show')};
 // Failure scope: shared mutable navigation between stages, disconnected landmarks,
 // stale minimap/art, missing signature enemies, invalid spawns and duplicate rewards.
 $('run').onclick=async()=>{let result='PASS',error;const checks=[],check=(name,pass)=>{checks.push({name,pass:!!pass});if(!pass)throw Error(name)};
 try{checkFolkloreMonsters(rt,frame.contentDocument,check);const layouts=new Set(),signatures=new Set(),terrainPalettes=new Set();for(const [index,stage]of STAGES.entries()){
 rt.toMenu();rt.newGame('ustaz',index);const g=rt.G,w=g.world;g.auto=false;g.cds[0]=999;g.spawnT=g.durianT=999;g.p.invuln=999;layouts.add(JSON.stringify(w.blockers));signatures.add(w.signature);check(stage.name+' binds its own world',w.id===stage.id);
+const byway=w.byway.road;
+check(stage.name+' scenic route rejoins the road network at both ends', [byway[0],byway.at(-1)].every(([x,y])=>
+  w.roads.slice(0,-1).some(path=>path.some(([px,py])=>px===x&&py===y))));
 for(const [roadIndex,road] of w.roads.entries()){
   check(stage.name+' road '+(roadIndex+1)+' has a continuous walkable lane',road.slice(1).every(([x,y],i)=>
     w.clearLine({x:road[i][0],y:road[i][1]},{x,y},66)));
@@ -34,7 +49,16 @@ const outer=w.landmarks.filter(s=>Math.max(Math.abs(s.x),Math.abs(s.y))>3000);
 check(stage.name+' has two destinations outside the old boundary',outer.length===2 && outer.some(s=>s.featured));
 check(stage.name+' retains a finite outer map boundary',!w.walkable(HALF+40,0,30));
 for(const s of w.landmarks){check(stage.name+' '+s.name+' is on land',w.walkable(s.x,s.y,30));const actor={x:0,y:0,r:24};for(let n=0;n<3000&&Math.hypot(actor.x-s.x,actor.y-s.y)>100;n++){const [dx,dy]=w.routeDirection(actor,s);Object.assign(actor,w.moveOnMap(actor.x,actor.y,actor.x+dx*30,actor.y+dy*30,24))}check(stage.name+' '+s.name+' is reachable',Math.hypot(actor.x-s.x,actor.y-s.y)<=100)}
+for(const [id,note] of Object.entries(stage.story.discoveries)){
+  const stop=w.landmarks.find(s=>s.id===id);
+  check(stage.name+' field note has a real map destination '+id,!!stop);
+  Object.assign(g.p,{x:stop.x,y:stop.y});rt.step(50);rt.togglePause();
+  check(stage.name+' records '+stop.name+' in field notes',frame.contentDocument.getElementById('fieldNotes').textContent.includes(note));
+  rt.togglePause();
+}
 const site=w.landmarks[1];Object.assign(g.p,{x:site.x,y:site.y});rt.scene.update(0,50);check(stage.name+' discovers unique landmark',g.exploration.visited.includes(site.id));check(stage.name+' spawns local cache guardians',g.enemies.some(e=>e.type===w.signature));for(const e of g.enemies)e.dead=true;const coins=g.coins;rt.scene.update(0,50);check(stage.name+' cache rewards once',g.coins===coins+site.reward);rt.scene.update(0,50);check(stage.name+' cache does not repeat',g.coins===coins+site.reward);
+check(stage.name+' scenic route passes its named working landscape',rt.scene.terrain.scenery.some(actor=>
+  actor.key==='regional-byways'&&Number(actor.frame.name)===w.byway.frame&&byway.some(([x,y])=>Math.hypot(actor.x-x,actor.y-y)<600)));
 const terrain=frame.contentDocument.getElementById('game');
 check(stage.name+' renders its Three.js terrain',terrain&&!terrain.hidden&&terrain.dataset.region===stage.id);
 const ground=rt.scene.terrain.scene.getObjectByName('regional-ground');
@@ -53,9 +77,11 @@ check(stage.name+' shows both landforms on the minimap',
   w.landforms.every(hill=>Array.from(map.querySelectorAll('g > title')).some(title=>title.textContent===hill.name)));
 check(stage.name+' places its own landmark sprite',rt.scene.terrain.scenery.some(actor=>
   stage.id==='selangor'?actor.key==='klang-warehouse':actor.key==='malaysia-landmarks'&&Number(actor.frame.name)===index));
+check(stage.name+' populates walkable sectors and landmark approaches safely',
+  checkStagePopulation(w,rt.scene.terrain.scenery,STAGE_PROPS.sampan).pass);
 const scenes=STAGE_SCENES[stage.id];
-const scenicProps=rt.scene.terrain.scenery.filter(actor=>actor.key==='stage-scene-props');
-check(stage.name+' builds every authored roadside scene',scenes.length===3&&
+const scenicProps=rt.scene.terrain.scenery.filter(actor=>actor.key==='stage-scene-props'&&!actor.population);
+check(stage.name+' builds every authored roadside scene',
   scenicProps.length===scenes.reduce((n,scene)=>n+scene.props.length,0)&&scenes.every(scene=>
     scene.props.every(([prop,dx,dy,width])=>{
       const x=scene.x+dx,y=scene.y+dy;
@@ -241,6 +267,21 @@ if(stage.id==='kelantan'){
   check('A new Kelantan run resets the lookout',rt.G.wauWind.phase==='ready'&&panel.hidden);
 }
 }
+for(const [index,stage] of STAGES.entries()){
+  rt.newGame('ustaz',index);
+  const run=rt.G,type=run.world.signature,banner=frame.contentDocument.getElementById('banner');
+  run.auto=false;run.cds.fill(999);
+  run.stage={...stage,ghosts:{[type]:1},folklore:{}};
+  run.clock=12;run.spawnT=0;rt.step(50);
+  check(stage.name+' introduces its displaced creature and dodge cue',
+    run.enemies.some(enemy=>enemy.type===type)&&banner.textContent.includes(stage.story.signatureOrigin)&&
+    banner.textContent.includes(REGIONAL_GHOSTS[type].hint));
+  run.stop=0;run.spawnT=999;run.clock=stage.bossAt||180;rt.step(50);
+  check(stage.name+' boss arrives from its own timeline',
+    run.boss?.name===stage.boss.name&&banner.textContent.includes(stage.story.bossArrival));
+  rt.kill(run.boss);
+  check(stage.name+' boss defeat names the defeated boss',run.won&&banner.textContent.includes(stage.boss.name));
+}
 check('Every stage has a different collision layout',layouts.size===STAGES.length);check('Each stage has a local signature enemy',signatures.size===STAGES.length);
 check('Every stage uses its own combination of terrain materials',terrainPalettes.size===STAGES.length);
 rt.newGame('ustaz',0);rt.scene.update(0,50);check('Stage switching restores Johor geometry',rt.G.world.id==='johor'&&rt.G.world.walkable(0,0,30));
@@ -264,4 +305,17 @@ await checkVeteranRuns(frame.contentWindow,check);
 }catch(e){result='FAIL';error=e.message}finally{rt.toMenu();$('report').textContent=JSON.stringify({date:new Date().toISOString(),result,error,checks},null,2)}};
 const download=document.createElement('button');download.textContent='Download report';$('run').after(download);
 download.onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([$('report').textContent],{type:'application/json'}));a.href=url;a.download='stage-worlds-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const population=document.createElement('button');
+population.id='population';population.textContent='Run population checks';population.disabled=true;$('run').before(population);
+population.onclick=()=>{
+  let result='FAIL',checks=[],error;
+  try{
+    checks=populationChecks();
+    if(checks.every(check=>check.pass))result='PASS';
+  }catch(e){error=e.message}
+  finally{
+    rt.toMenu();
+    $('report').textContent=JSON.stringify({date:new Date().toISOString(),result,error,checks},null,2);
+  }
+};
 </script></html>

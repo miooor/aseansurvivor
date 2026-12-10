@@ -27,15 +27,15 @@ document.querySelector('#run').onclick=async()=>{
     const lessons={
       ustaz(){until(ready,10);cast('F')},
       rempit(){move('KeyD',2);move('KeyA',2);cast('Q')},
-      nok(){cast('Q');cast('E');cast('F')},
+      nok(){cast('F');step(.2);cast('F');step(.2);cast('F')},
       lan(){for(let i=0;i<6&&!ready();i++){cast('F');cast('Q');step(10)}check(ready(),'High Tide did not charge');cast('E')},
-      sari(){cast('F');until(ready,2.5);cast('Q')},
+      sari(){cast('F');check(ready(),'Sash Reversal did not grant Momentum');cast('E')},
       asha(){cast('Q');until(ready,5);cast('E')},
       mira(){cast('Q');check(ready(),'Lid banks heat immediately');cast('E')},
       dani(){cast('F')},
       vanna(){cast('F')},
       keo(){cast('Q');cast('E');check(!rt.G.practice.complete,'Early cast completed Keo');until(ready,2);cast('F')},
-      nadi(){rt.G.st.crit=1;cast('Q');step(1.3);check(ready(),'Recall did not charge');cast('E')},
+      nadi(){rt.G.st.crit=1;cast('Q');step(2.3);check(ready(),'Recall did not charge');cast('E')},
       lia(){$('game').dispatchEvent(new w.MouseEvent('mousemove',{clientX:w.innerWidth/2+100,clientY:w.innerHeight/2}));cast('E')}
     };
     check(Object.keys(lessons).length===$('heroes').children.length,'Every picker hero needs an action test');
@@ -76,8 +76,15 @@ document.querySelector('#run').onclick=async()=>{
         check(rt.G.roster.dani.rain.wave===0,'No cooldown lets coin rain be cast again');
       }
       if(id==='nok'){
-        cast('Q');step(6.5);
-        check(rt.G.identity.charge===0&&!rt.G.practice.complete,'Expired Rhythm chain');
+        const g=rt.G;
+        cast('F');step(.9);
+        check(g.identity.charge===0&&!g.sea.kneeString&&g.cds[3]>0&&!g.practice.complete,'An unfinished Triple Knee expires into cooldown');
+        g.cds[3]=0;$('sk3').click();step(.2);$('sk3').click();
+        check(g.sea.kneeString?.count===2,'Skill button queues the third knee');
+        step(.2);$('sk3').click();
+        check(g.practice.complete&&!g.sea.kneeString,'Skill button completes Triple Knee');
+        $('practiceRetry').click();
+        check(!rt.G.sea.kneeString&&!rt.G.sea.kneeShot,'Retry clears Triple Knee state');
         $('pauseButton').click();const pausedAt=rt.G.t;step(1);
         check(rt.G.t===pausedAt&&$('practiceGuide').hidden,'Pause freezes lesson');
         $('resume').click();

@@ -55,6 +55,7 @@ export function installRunResults({openShop,wallet,signal}:ResultsOptions) {
   const sourceMetrics=end.querySelector<HTMLElement>('#recapSourceMetrics')!;
   const setup=end.querySelector<HTMLElement>('#recapSetup')!;
   const medal=end.querySelector<HTMLElement>('#recapMedal')!;
+  again.setAttribute('aria-describedby',setup.id);
   let summary:RunSummary;
   let acceptAt=0;
   let walletCell:HTMLElement|null=null;
@@ -73,11 +74,16 @@ export function installRunResults({openShop,wallet,signal}:ResultsOptions) {
     if(end.hidden||shop.hidden||shop.disabled)return;
     const {coins,levels}=wallet(summary.hero);
     let cheapest;
+    let affordable=0;
     for(const upgrade of HERO_UPGRADES){
       const rank=upgradeRank(levels,upgrade.id),price=upgradePrice(upgrade,rank);
-      if(rank<MAX_UPGRADE_RANK&&(!cheapest||price<cheapest.price))cheapest={name:upgrade.name,price};
+      if(rank===MAX_UPGRADE_RANK)continue;
+      if(price<=coins)affordable++;
+      if(!cheapest||price<cheapest.price)cheapest={name:upgrade.name,price};
     }
-    hint.textContent=cheapest&&coins<cheapest.price?'You need '+(cheapest.price-coins)+' more coins for '+cheapest.name+'.':'';
+    if(!cheapest)hint.textContent='This survivor has maxed their permanent upgrades.';
+    else if(!affordable)hint.textContent='You need '+(cheapest.price-coins)+' more coins for '+cheapest.name+'.';
+    else hint.textContent=affordable+' '+(affordable===1?'permanent upgrade fits':'permanent upgrades fit')+' your wallet.';
     if(walletCell)walletCell.textContent=String(coins);
   }
 
@@ -102,7 +108,7 @@ export function installRunResults({openShop,wallet,signal}:ResultsOptions) {
     sources.open=false;
     source.textContent=biggest?'Most damage from '+biggest[1]+' · '+biggest[0]:'';
     renderMetrics(sourceMetrics,result.recap.sources);
-    setup.textContent=(result.recap.veteran?'Veteran':'Standard')+' · Seed '+result.recap.seed+' · Replay with the same starting upgrades and survivor.';
+    setup.textContent=(result.recap.veteran?'Veteran':'Standard')+' · Seed '+result.recap.seed+'. Replay setup uses the original permanent ranks. Play again uses your latest permanent ranks.';
     medal.hidden=!result.recap.veteran;
     medal.textContent=result.recap.medal?'◆ Veteran medal earned':'Veteran medal requires defeating the pack and stage boss.';
     next.hidden=!result.hasNext;

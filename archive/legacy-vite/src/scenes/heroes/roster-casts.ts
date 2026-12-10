@@ -100,16 +100,18 @@ export function drawRosterCast(b:SpellRibbons,f:Effect,g:RunState,reduced:boolea
       for(const offset of [0,7])b.strip([counter(-10,-6,32+offset),counter(7,-6,32+offset)],1.8,vermilion,alpha,false);
       rim(f,220,brass);break;
     }
-    case 'keo-1':
+    case 'keo-1':{
+      const half=f.half??35*Math.PI/180;
       for(let i=0;i<4;i++){
         const r=35+(i+phase)*51;
-        band(u=>polar(f,r,angle+(u-.5)*70*Math.PI/180,8+12*Math.sin(u*Math.PI)),16,4+i, i%2?leaf:reed);
+        band(u=>polar(f,r,angle+(u*2-1)*half,8+12*Math.sin(u*Math.PI)),16,4+i, i%2?leaf:reed);
         for(const side of [-1,1]){
-          const p=plane(f.x,f.y,angle+side*.53);
+          const p=plane(f.x,f.y,angle+side*(half-.08));
           b.strip([p(r-14,0,7),p(r,0,23)],3,paper,alpha,false);
         }
       }
       break;
+    }
     case 'keo-2':
       for(const i of f.reedCount===5?[-2,-1,0,1,2]:[-1,0,1]){
         const len=45+12*i;

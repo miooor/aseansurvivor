@@ -14,6 +14,17 @@ export function segmentHitsCircle(x0,y0,x1,y1,cx,cy,r){
   return px*px+py*py<=r*r;
 }
 
+// First intersection along a movement step, in [0, 1]. Infinity means no contact.
+export function firstCircleContact(x0,y0,x1,y1,cx,cy,r){
+  const x=x0-cx,y=y0-cy,dx=x1-x0,dy=y1-y0;
+  const c=x*x+y*y-r*r;
+  if(c<=0)return 0;
+  const length=dx*dx+dy*dy,b=x*dx+y*dy,disc=b*b-length*c;
+  if(!length||b>=0||disc<0)return Infinity;
+  const t=(-b-Math.sqrt(disc))/length;
+  return t<=1?t:Infinity;
+}
+
 // The vertices are ordered along a convex outline. Check both the center and
 // the closest point on each edge so the actor's radius also counts at corners.
 export function overlapsConvexPolygon(actor,points){

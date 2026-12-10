@@ -92,6 +92,14 @@ try{
   const rect=$('select').getBoundingClientRect();
   check(rect.height>=44&&rect.width>=44,'touch target fits');
   check(rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=innerHeight,'route picker fits viewport');
+  $('select').focus();
+  select('event:quest');
+  const compact=!matchMedia('(min-width: 761px) and (min-height: 521px)').matches;
+  check(details.open!==compact,'only the compact map closes after selection');
+  if(compact){
+    check(document.activeElement===$('summary'),'focus returns to the Map button');
+    check($('summary').contains($('#objectiveGps'))&&!$('#objectiveGps').hidden,'route arrow stays visible');
+  }
   details.open=wasOpen;
   $('#report').textContent='PASS · '+STAGES.length+' stages';
 }catch(error){$('#report').textContent='FAIL · '+error.message;throw error}

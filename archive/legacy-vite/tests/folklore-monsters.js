@@ -368,17 +368,27 @@ export function checkFolkloreMonsters(rt,document,check){
   Object.assign(johor.p,johor.bunian);
   step();
   const talk=document.querySelector('#npcDialogue'),next=document.querySelector('#npcNext');
+  const prompt=document.querySelector('#npcTalk'),speech=document.querySelector('#npcLine');
+  const touchDialogue=win.matchMedia('(pointer: coarse)').matches;
+  if(touchDialogue){
+    check('Touch waits for Talk before showing the wayfarer dialogue',!prompt.hidden&&speech.hidden);
+    prompt.click();
+  }
   check('Approaching the orang bunian opens a peaceful dialogue',
-    !talk.hidden&&document.querySelector('#npcName').textContent==='Orang bunian wayfarer'&&
+    !talk.hidden&&!speech.hidden&&document.querySelector('#npcName').textContent==='Orang bunian wayfarer'&&
     rt.scene.sprites.get(johor.bunian)?.key==='malaysia-folklore'&&
     rt.scene.sprites.get(johor.bunian)?.frame.name==='9'&&johor.enemies.length===0&&johor.p.hp===johor.p.maxHp);
-  const lines=[document.querySelector('#npcLine').textContent];
-  while(next.textContent!=='Farewell'){next.click();lines.push(document.querySelector('#npcLine').textContent)}
+  const lines=[speech.textContent];
+  while(next.textContent!=='Farewell'){next.click();lines.push(speech.textContent)}
   check('Next pages through every wayfarer line',lines.length>2&&new Set(lines).size===lines.length);
   next.click();step(10);
   check('Farewell closes the dialogue while the hero stays nearby',talk.hidden&&johor.bunian.greeted);
   johor.p.x+=400;step();johor.p.x-=400;step();
-  check('Walking away and back reopens the dialogue from the start',!talk.hidden&&document.querySelector('#npcLine').textContent===lines[0]);
+  if(touchDialogue){
+    check('Returning to the wayfarer offers Talk again',!prompt.hidden&&speech.hidden);
+    prompt.click();
+  }
+  check('Returning restarts the wayfarer dialogue',!talk.hidden&&!speech.hidden&&speech.textContent===lines[0]);
   johor.p.x+=400;step();
   check('Leaving the wayfarer closes the dialogue',talk.hidden);
   check('Retry restores the Johor wayfarer encounter',start('johor').bunian&&!rt.G.bunian.greeted);

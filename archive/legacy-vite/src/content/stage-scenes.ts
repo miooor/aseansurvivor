@@ -96,7 +96,7 @@ export const STAGE_SCENES:Record<string,readonly Scene[]> = {
       ['sampan',738,-135,207],['rope',363,144,86],['sign',-255,136,95]
     ]},
     {name:'Mangrove Nursery rows',x:-1600,y:-1760,apron:[-233,-132,242,143,'earth'],props:[
-      ['seedlings',-168,-102,146],['seedlings',-297,-157,119],['seedlings',-178,167,125],['pots',-253,218,87],['sign',210,48,98]
+      ['seedlings',-168,-102,146],['seedlings',-269,-115,119],['seedlings',-178,167,125],['pots',-253,218,87],['sign',210,48,98]
     ]},
     {name:'Kuantan riverside promenade',x:3160,y:-3350,props:[
       ['flowers',-181,150,110],['flowers',181,150,110],['cart',299,185,130],['tea',385,224,96]

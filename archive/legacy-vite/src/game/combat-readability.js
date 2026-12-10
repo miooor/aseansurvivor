@@ -7,7 +7,7 @@ export function isExposed(enemy){
     (enemy.type==='tenggilingRoller'&&(enemy.vulnerable>0||enemy.rush>0&&enemy.stun>0));
 }
 
-const cueNames=['danger','exposed','slowdown'];
+const cueNames=['danger','exposed','slowdown','sari-keris-impact'];
 
 export class CombatTellAudio {
   run=null;
@@ -27,6 +27,7 @@ export class CombatTellAudio {
 
   danger(key,near){this.observe('danger',key,near)}
   exposed(key,near){this.observe('exposed',key,near)}
+  tempestImpact(key,near){this.observe('sari-keris-impact',key,near)}
   slow(key){this.observe('slowdown',key,true)}
 
   finish(audio,audible){

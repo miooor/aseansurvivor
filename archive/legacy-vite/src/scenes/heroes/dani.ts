@@ -1,4 +1,4 @@
-import {COIN_RAIN_INTERVAL,COIN_RAIN_RADIUS,GOLD_DUST_HALF,GOLD_DUST_RANGE,SPIN_TRAIL_LIFE} from '../../game/heroes/dani.js';
+import {COIN_RAIN_INTERVAL,COIN_RAIN_RADIUS,DEEP_GOLD_MUZZLE,DEEP_GOLD_RIVET_RADIUS,deepGoldLauncher,GOLD_DUST_HALF,GOLD_DUST_RANGE,SPIN_TRAIL_LIFE} from '../../game/heroes/dani.js';
 import type {Point,RunState} from '../../game/runtime.js';
 import type {Knot,SpellRibbons} from '../SpellRibbons';
 import type {SurvivalScene} from '../SurvivalScene';
@@ -10,14 +10,43 @@ interface DaniState {
   trail:(Point&{tx:number;ty:number;until:number})[];
 }
 type Ink=Pick<SpellRibbons,'strip'|'facet'|'glow'>;
+type Launcher=Point&{ax:number;ay:number;length:number;firedAt:number;shot:(Point&{distance:number})|null};
 const GOLD=0xffbd35, WHITE=0xfff0aa, AMBER=0xf98116, BRONZE=0xa8490c;
 const TAU=2*Math.PI, ANGLE=2.399963;
 const clamp=(value:number)=>Math.max(0,Math.min(1,value));
+
+function launcherPoint({x,y,ax,ay}:Launcher,distance:number,side:number,height=0):Knot{
+  return [x+ax*distance-ay*side,y+ay*distance+ax*side,height];
+}
+
+function drawLauncherLane(floor:SurvivalScene['floor'],launcher:Launcher){
+  const start=DEEP_GOLD_MUZZLE,end=launcher.length;
+  if(end<=start)return;
+  const [x,y]=launcherPoint(launcher,start,0),[tx,ty]=launcherPoint(launcher,end,0);
+  const radius=DEEP_GOLD_RIVET_RADIUS;
+  floor.lineStyle(radius*2+6,0x392612,.86).lineBetween(x,y,tx,ty);
+  floor.lineStyle(radius*2,GOLD,.52).lineBetween(x,y,tx,ty);
+  for(const side of [-radius,radius]){
+    const [sx,sy]=launcherPoint(launcher,start,side),[ex,ey]=launcherPoint(launcher,end,side);
+    floor.lineStyle(2,WHITE,.78).lineBetween(sx,sy,ex,ey);
+  }
+  for(let d=start+22;d<end;d+=42){
+    const [tipX,tipY]=launcherPoint(launcher,d,0);
+    for(const side of [-radius,radius]){
+      const [tailX,tailY]=launcherPoint(launcher,d-11,side);
+      floor.lineStyle(3,WHITE,.88).lineBetween(tailX,tailY,tipX,tipY);
+    }
+  }
+  const [leftX,leftY]=launcherPoint(launcher,end,-radius),[rightX,rightY]=launcherPoint(launcher,end,radius);
+  floor.lineStyle(3,WHITE,.85).lineBetween(leftX,leftY,rightX,rightY);
+}
 
 export function drawDani(scene:SurvivalScene,g:RunState){
   const s=g.roster.dani as DaniState|undefined;
   if(!s)return;
   const floor=scene.floor;
+  const launcher=deepGoldLauncher(g) as Launcher|null;
+  if(launcher)drawLauncherLane(floor,launcher);
   for(const f of s.trail){
     const fade=clamp((f.until-g.t)/SPIN_TRAIL_LIFE);
     floor.lineStyle(16,AMBER,.55*fade).lineBetween(f.x,f.y,f.tx,f.ty);
@@ -125,9 +154,44 @@ function goldBar(ink:Ink,q:RunState['projs'][number]){
   spark(ink,top[1],5,.90);
 }
 
+function drawLauncher(ink:Ink,launcher:Launcher,now:number){
+  const point=(d:number,w:number,h:number)=>launcherPoint(launcher,d,w,h);
+  const block=(rear:number,front:number,width:number,bottom:number,height:number,top:number)=>{
+    const corners=(h:number)=>[point(rear,-width,h),point(front,-width,h),point(front,width,h),point(rear,width,h)];
+    const low=corners(bottom),high=corners(height);
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4,shade=i%2===0?0x755029:0x493327;
+      ink.facet([low[i],low[j],high[i]],shade,1);
+      ink.facet([low[j],high[j],high[i]],shade,1);
+    }
+    ink.facet([high[0],high[1],high[2]],top,1);
+    ink.facet([high[0],high[2],high[3]],top,1);
+    ink.strip([...high,high[0]],1.7,0xffe0a0,.9,false);
+  };
+  ink.glow(point(0,0,0),26,0x311f14,.9);
+  block(-21,12,16,0,8,0xa17338);
+  block(-13,3,9,8,28,0xb8873f);
+  block(-16,DEEP_GOLD_MUZZLE,6,23,35,0xffc867);
+  const muzzle=point(DEEP_GOLD_MUZZLE,0,29);
+  ink.glow(muzzle,5,0x302018,1);
+  const flash=clamp(1-(now-launcher.firedAt)/.10);
+  if(flash)spark(ink,muzzle,10,flash);
+  if(launcher.shot){
+    const distance=launcher.shot.distance;
+    const nosed=point(distance,0,29);
+    const tail=point(Math.max(DEEP_GOLD_MUZZLE,distance-34),0,29);
+    ink.strip([tail,nosed],5,0xff8e30,.84,false);
+    ink.strip([tail,nosed],2.5,WHITE,1,false);
+    ink.facet([point(distance+5,0,29),point(distance-7,-5,29),point(distance-7,0,37)],WHITE,1);
+    ink.facet([point(distance+5,0,29),point(distance-7,0,37),point(distance-7,5,29)],GOLD,1);
+  }
+}
+
 export function drawGoldSultanEffects(ink:Ink,g:RunState,reduced:boolean){
   const s=g.roster.dani as DaniState|undefined;
   if(!s)return;
+  const launcher=deepGoldLauncher(g) as Launcher|null;
+  if(launcher)drawLauncher(ink,launcher,g.t);
   const {channel,rain,dust}=s;
   if(channel?.slot===1)drawFlame(ink,g.p,channel,g.t,reduced);
   if(channel?.slot===4){

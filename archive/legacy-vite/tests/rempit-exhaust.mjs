@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {bikeExhaust,drawWheelieFire,drawExhaustPatches} from '../src/scenes/bike-exhaust.ts';
+import {HERO_STRIDE_ROWS} from '../src/content/hero-art.js';
 
 const bike=(key,frame,rotation=0)=>({key,x:400,y:300,width:240,height:144,originY:135/144,
   rotation,frame:{name:String(frame),width:240,height:144}});
@@ -24,6 +25,13 @@ test('turn banking rotates the outlet and plume about the same pivot as the ride
   const x=base.x-400,y=base.y-300;
   assert.ok(Math.abs(banked.x-(400+x*Math.cos(.1)-y*Math.sin(.1)))<.001);
   assert.ok(Math.abs(banked.dy-(base.dx*Math.sin(.1)+base.dy*Math.cos(.1)))<.001);
+});
+
+test('the muffler stays registered through every riding pose in every direction',()=>{
+  for(let facing=0;facing<8;facing++){
+    const base=bikeExhaust(bike('hero-motion-rempit',facing));
+    for(const row of HERO_STRIDE_ROWS)assert.deepEqual(bikeExhaust(bike('hero-motion-rempit',row*8+facing)),base);
+  }
 });
 
 test('Wheelie flames rise at road-fixed intervals regardless of segment subdivision',()=>{

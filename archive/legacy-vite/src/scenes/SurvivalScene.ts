@@ -16,7 +16,7 @@ import {RegionMap} from './RegionMap';
 import {SpriteAssets,type Actor} from './SpriteAssets';
 import type {BattleMarks} from './BattleMarks';
 import {heroArt} from '../content/hero-art.js';
-import {recoveryPose} from './hero-recovery';
+import {facingOctant,HeroPlayback,HERO_FOOT,nokFlyingKneePose} from './hero-playback';
 import {regionalPose,travellerPose} from './regional-animation';
 import {regionalGhost} from '../content/regional-ghosts.js';
 import {HUNTING_ATLAS,HUNTING_MONSTERS,PACK_GUARD_RADIUS} from '../content/hunting-monsters.js';
@@ -41,14 +41,6 @@ const JADE=0x81e6ca,GOLD=0xf1c882,RED=0xf16b82;
 const WINDUP_TINT={physical:0xffede0,fire:0xffc7a6,water:0xb9e7ff,lightning:0xfff1ae,spirit:0xe7c8ff};
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Each occupation has three adjacent frames: waiting, beckoning, and thanking.
-const questLocals:Record<string,[string,number]>={
-  quayManifest:['Quay clerk',0],harbourLedger:['Harbour clerk',0],hawkerDelivery:['Hawker',1],
-  tinAssay:['Assayer',2],jettyEscort:['Fisher',3],
-  paddyWater:['Irrigation keeper',4],nipahPlanting:['Nursery keeper',5],
-  duyongLaunch:['Boatbuilder',6],wauFlight:['Kite maker',7]
-};
-
 type ActiveActor=Actor&{casts:boolean};
 
 export class SurvivalScene {
@@ -60,11 +52,7 @@ export class SurvivalScene {
   private map=new RegionMap();
   private previousRun:RunState|null=null;
   private tellAudio=new CombatTellAudio();
-  private recoveryStart=Infinity;
-  private stridePhase=0;
-  private rideHeading:number|null=null;
-  private rideFacing=0;
-  private rideBank=0;
+  private heroPlayback=new HeroPlayback();
   private previousHp=0;
   private flash=0;
   private elapsed=0;
@@ -75,6 +63,7 @@ export class SurvivalScene {
   private damage=document.getElementById('damageTint')!;
   private shrineBuff=document.getElementById('shrineBuff')!;
   private talkCue={};
+  private speech=document.getElementById('npcDialogue')!;
   private playerHealth=document.getElementById('playerHealth')!;
   private width=0;
   private height=0;
@@ -99,11 +88,20 @@ export class SurvivalScene {
     });
     observer.observe(canvas.parentElement!);
     let time=0;
+    let presented:RunState|null=null,presentedWidth=0,presentedHeight=0;
+    canvas.addEventListener('webglcontextrestored',()=>{presented=null});
     this.terrain.renderer.setAnimationLoop(now=>{
-      const delta=time?Math.min(50,now-time):0;
+      const run=this.runtime.G;
+      const delta=time&&!run?.paused?Math.min(50,now-time):0;
       time=now;
+      if(document.hidden)return;
+      if(run?.paused){
+        if(!this.joystick.hidden)this.joystick.hidden=true;
+        if(run===presented&&this.width===presentedWidth&&this.height===presentedHeight)return;
+      }
       this.update(now,delta);
       this.drawTerrain();
+      presented=this.runtime.G;presentedWidth=this.width;presentedHeight=this.height;
     });
     window.addEventListener('pagehide',event=>{
       if(event.persisted)return;
@@ -212,6 +210,7 @@ export class SurvivalScene {
   private drawEncounter(g:RunState,event:Encounter,reduced:boolean){
     const active=event.status==='active';
     if(!active&&!(event.status==='available'&&event.discovered))return;
+    if(event.caller)this.drawLocal(event.caller,event.voice.name,event.voice.row??0,g);
     if(event.track!==undefined&&event.track>=2)return;
     const labels=this.terrain.labels;
     const actorPoint=event.companion??event;
@@ -230,15 +229,14 @@ export class SurvivalScene {
       return;
     }
 
-    const local=questLocals[event.id];
-    const role=local?.[0]??'Traveller';
-    const sheet=local?'regional-workers':'traveller';
-    const base=local?local[1]*3:0;
+    const {name:role,row}=event.voice;
+    const sheet=row!==null?'regional-workers':'traveller';
+    const base=(row??0)*3;
     const npc=this.image(actorPoint,base,88,true,sheet);
     const guidance=active?event.guidance:undefined;
     const cleared=event.id==='rescue'&&active&&!g.enemies.some(e=>e.encounter==='rescue'&&!e.dead);
     const companion=event.companion;
-    const pose=companion?(companion.moving?0:2):travellerPose(npc,g.t,cleared||!!local&&active,reduced);
+    const pose=companion?(companion.moving?0:2):travellerPose(npc,g.t,cleared||row!==null&&active,reduced);
     this.setFrame(npc,sheet,base+pose);
     npc.originY=.91;
     npc.flipX=(companion?.moving&&guidance?guidance.x:g.p.x)<actorPoint.x;
@@ -248,13 +246,21 @@ export class SurvivalScene {
       npc.rotation=step*.06;
     }
     const atActor=guidance&&Math.hypot(guidance.x-actorPoint.x,guidance.y-actorPoint.y)<100;
-    if(!atActor)labels.show(actorPoint,active?role:role+' · '+event.name,actorPoint.x,actorPoint.y,85,{size:16,color:'#ffe0af'});
+    if(!atActor&&g.speaker!==actorPoint)labels.show(actorPoint,active?role:role+' · '+event.name,actorPoint.x,actorPoint.y,85,{size:16,color:'#ffe0af'});
     if(!guidance)return;
     const {x,y,verb,label}=guidance;
     this.circle(this.floor,x,y,48,JADE,.16,3);
     this.floor.fillStyle(JADE,.9).fillTriangle(x-9,y-53,x+9,y-53,x,y-43);
     if(!atActor&&verb!=='Defeat')this.questProp(guidance,questPropFrames[event.id]??11,72);
     labels.show(guidance,verb+' · '+label,x,y,atActor||verb==='Defeat'?107:76,{size:16,color:'#b9ffe8'});
+  }
+
+  private drawLocal(point:Point,name:string,row:number,g:RunState){
+    if(Math.hypot(g.p.x-point.x,g.p.y-point.y)>720)return;
+    const actor=this.image(point,row*3,82,true,'regional-workers');
+    actor.originY=.91;
+    actor.flipX=g.p.x<point.x;
+    if(g.speaker!==point)this.terrain.labels.show(point,name,point.x,point.y,84,{size:14,color:'#ffedbd'});
   }
 
   private questProp(point:Point,frame:number,size:number,ground=false){
@@ -268,6 +274,11 @@ export class SurvivalScene {
     if(!state)return;
     let status='',countdown='';
     if(g.raid){
+      if(!this.assets.has('raya-lair')){
+        const {x,y,r}=this.runtime.raid.ARENA;
+        this.floor.fillStyle(0x172b26,1).fillCircle(x,y,r);
+        this.circle(this.floor,x,y,r,0xbb8cfa,.65,3);
+      }
       for(const q of state.tele){
         damageCircle(this.floor,q,q.r,0,.9);
         if(!reduced){
@@ -291,10 +302,11 @@ export class SurvivalScene {
       status=state.eclipse?'✦ Eclipse incoming · stand in the gold circle':'HANTU RAYA · Avoid the attack markers';
     }else if(state.portal&&!g.over){
       const p=state.portal;
-      const gate=this.image(p,0,150);
-      this.setFrame(gate,'raya-portal',0);
-      gate.height=gate.width*gate.frame.height/gate.frame.width;
-      gate.originY=.92;
+      if(this.assets.has('raya-portal')){
+        const gate=this.image(p,0,150,false,'raya-portal');
+        gate.height=gate.width*gate.frame.height/gate.frame.width;
+        gate.originY=.92;
+      }else this.circle(this.floor,p.x,p.y,55,0xbb8cfa,.85,5);
       const active=Object.values(g.encounters).find(event=>event.status==='active');
       status=active?'Spirit Rift blocked · Finish or abandon '+active.name+' to enter':'Spirit Rift';
       countdown=active?'':' · '+Math.ceil(p.life)+'s';
@@ -324,24 +336,23 @@ export class SurvivalScene {
     const reduced=reducedMotion();
     const fresh=g!==this.previousRun;
     if(fresh){
-      this.recoveryStart=Infinity;
-      this.stridePhase=0;
-      this.rideHeading=null;this.rideBank=0;
+      this.heroPlayback=new HeroPlayback();
       this.atlas.stop();this.previousRun=g;this.previousHp=g.p.hp;this.flash=0;
       this.assets.retainHeroes(new Set([g.hero.id]),key=>this.terrain.actors.release(key));
     }
-    this.terrain.setRegion(g.world,this.runtime.raid.ARENA);
+    this.terrain.setRegion(g.world);
+    if(g.raid)this.terrain.showRaidArena(this.runtime.raid.ARENA);
     this.floor.clear();this.effects.clear();
     this.drawRaid(g,reduced);
     if(!g.raid){
+      for(const person of g.residents)this.drawLocal(person,person.name,person.row,g);
       const wayfarer=g.bunian;
       if(wayfarer&&Math.hypot(g.p.x-wayfarer.x,g.p.y-wayfarer.y)<540){
         const actor=this.image(wayfarer,BUNIAN_WAYFARER.frame,94,true);
         this.setFrame(actor,FOLKLORE_ATLAS,BUNIAN_WAYFARER.frame);
         actor.originY=.91;
         this.terrain.labels.show(wayfarer,BUNIAN_WAYFARER.name,wayfarer.x,wayfarer.y,88,{size:14,color:'#d9f2d1'});
-        // Talk cue: invites the player to walk up; hidden while the dialogue box is open.
-        if(!wayfarer.talking)this.terrain.labels.show(this.talkCue,'💬',wayfarer.x,wayfarer.y,118+(reduced?0:Math.sin(g.t*3)*5),{size:24,color:'#fff4c7'});
+        if(g.speaker!==wayfarer)this.terrain.labels.show(this.talkCue,'💬',wayfarer.x,wayfarer.y,118+(reduced?0:Math.sin(g.t*3)*5),{size:24,color:'#fff4c7'});
       }
       drawWauLane(this.floor,g,reduced);
       const gate=g.world.gangway;
@@ -618,80 +629,46 @@ export class SurvivalScene {
     if(chilled)this.tellAudio.slow('chilled');
     if(disrupted)this.tellAudio.slow('disrupted');
     if(charge>0)this.floor.lineStyle(charge>=1?3:2,accent,.75).beginPath().arc(g.p.x,g.p.y,35,-Math.PI/2,-Math.PI/2+Math.PI*2*charge).strokePath();
-    if(identity.releaseT>0&&g.hero.id!=='rempit'){
-      this.circle(this.floor,g.p.x,g.p.y,48+(1.2-identity.releaseT)*65,accent,identity.releaseT*.07,2);
+    if(identity.releaseT>0&&g.hero.id!=='rempit'&&g.hero.id!=='nok'&&g.hero.id!=='sari'){
+      this.circle(this.floor,g.p.x,g.p.y,48+(reduced?0:(1.2-identity.releaseT)*65),accent,identity.releaseT*.07,2);
       for(let k=0;k<6;k++){const a=k*Math.PI/3;this.effects.lineStyle(2,accent,identity.releaseT*.5).lineBetween(g.p.x+Math.cos(a)*40,g.p.y+Math.sin(a)*40,g.p.x+Math.cos(a)*65,g.p.y+Math.sin(a)*65)}
     }
     const art=heroArt[g.hero.id as keyof typeof heroArt];
     const hero=this.image(g.p,art.idleIndex??15,art.size,true);
-    const attacking=identity.castT>0;
-    const spinningFlamethrower=g.hero.id==='dani'&&identity.castSlot===1&&attacking;
     const wheelAngle=g.hero.id==='lia'?bladeWheelAngle(g,reduced):null;
-    const direction=(angle:number)=>(Math.round(angle/(Math.PI/4))+8)%8;
-    const castFacing=direction(identity.castAngle);
-    let travelFacing=direction(Math.atan2(g.p.face[1],g.p.face[0]));
-    const walking=!!g.p.moving;
-    const riding=g.hero.id==='rempit'&&walking;
     const dt=fresh?0:Math.max(0,g.t-previousTime);
-    const movement=g.p.normalMove;
-    const liaStride=g.hero.id==='lia'&&walking;
-    if(movement&&dt>0){
-      const distance=Math.hypot(movement.dx,movement.dy);
-      if(liaStride&&distance>.05)travelFacing=direction(Math.atan2(movement.dy,movement.dx));
-      this.stridePhase=(this.stridePhase+(liaStride?Math.min(distance/22,dt*9):Math.min(distance/29,dt*6.5)))%4;
-    }
-    if(riding&&movement&&Math.hypot(movement.dx,movement.dy)>.01){
-      const heading=Math.atan2(movement.dy,movement.dx);
-      if(dt>0||this.rideHeading===null){
-        const deltaAngle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
-        const turn=this.rideHeading===null?0:deltaAngle(heading-this.rideHeading);
-        // Hysteresis around atlas octants keeps a steady diagonal on one frame.
-        if(this.rideHeading===null||Math.abs(deltaAngle(heading-this.rideFacing*Math.PI/4))>Math.PI/8+.055)
-          this.rideFacing=direction(heading);
-        const target=Math.max(-.11,Math.min(.11,turn/Math.max(dt,.001)*.037));
-        this.rideBank+=(target-this.rideBank)*(1-Math.exp(-dt*12));
-        if(Math.abs(this.rideBank)<.0001)this.rideBank=0;
-        this.rideHeading=heading;
-      }
-      travelFacing=this.rideFacing;
-    }else{
-      this.rideHeading=null;this.rideBank=0;
-    }
-    const walkRow=riding||reduced?0:Math.floor(this.stridePhase);
-    // Moving knife throws keep the run cycle and its heading between footfalls.
-    const movingBasic=(riding||liaStride)&&identity.castSlot===0;
-    const chassisFacing=riding&&identity.castSlot>=2?travelFacing:castFacing;
-    const facing=attacking&&!movingBasic?chassisFacing:travelFacing;
-    // Begin on the last beat of the cast and finish on the simulation clock,
-    // so pause freezes the pose and a new cast immediately takes precedence.
-    if(attacking)this.recoveryStart=g.t+identity.castT-identity.castMax*.18;
-    const recovery=wheelAngle===null&&!movingBasic&&!spinningFlamethrower&&recoveryPose(g.hero.id,g.t-this.recoveryStart,chassisFacing,travelFacing,walking,reduced,walkRow);
+    const pose=this.heroPlayback.sample(g,art.idleIndex,dt,reduced);
     const knee=g.sea?.knee;
     if(knee){
-      this.setFrame(hero,'nok-flying-knee',0);
-      hero.flipX=knee.ax<0;
-      const airborne=Math.sin(Math.PI*knee.elapsed/knee.duration);
-      hero.width=176+(reduced?0:airborne*22);
-      hero.y-=reduced?12:12+airborne*49;
-      hero.rotation=reduced?0:knee.ay*(hero.flipX?-1:1)*.23;
+      const flyingKnee=nokFlyingKneePose(Math.atan2(knee.ay,knee.ax),knee.elapsed/knee.duration,reduced);
+      this.setFrame(hero,'nok-flying-knee',flyingKnee.frame);
+      hero.y-=flyingKnee.lift;
     }else if(wheelAngle!==null){
-      this.setFrame(hero,'hero-skills-lia',5*8+direction(wheelAngle));
-    }else if(recovery){
-      this.setFrame(hero,'hero-'+recovery.sheet+'-'+g.hero.id,recovery.frame);
-      hero.rotation=recovery.rotation;
-    }else if(attacking&&identity.castSlot>0){
-      const progress=1-identity.castT/identity.castMax;
-      const palms=g.hero.id==='nadi'&&identity.castSlot===1;
-      const preparation=palms&&!reduced?Math.floor((identity.castMax-identity.castT)/.06)%2===0
-        :!spinningFlamethrower&&(progress<.3||g.hero.id==='nok'&&identity.castSlot===1);
-      this.setFrame(hero,'hero-skills-'+g.hero.id,((identity.castSlot-1)*2+Number(!preparation))*8+facing);
-    }else if(attacking||walking){
-      const row=attacking&&!movingBasic?4+Math.min(3,Math.floor((1-identity.castT/identity.castMax)*4)):walkRow;
-      if(riding&&!reduced)hero.rotation=this.rideBank;
-      this.setFrame(hero,'hero-motion-'+g.hero.id,row*8+facing);
-    }else if(art.idleIndex!==undefined)this.setFrame(hero,'hero-directions',art.idleIndex*8+facing);
-    else this.setFrame(hero,'hero-motion-'+g.hero.id,7*8+facing);
-    hero.height=hero.width*hero.frame.height/hero.frame.width;hero.originY=180/192;
+      this.setFrame(hero,'hero-skills-lia',5*8+facingOctant(wheelAngle));
+    }else{
+      this.setFrame(hero,pose.key,pose.frame);
+      hero.rotation=pose.rotation;
+      hero.flipX=pose.flipX;
+      hero.y-=pose.lift;
+    }
+    if(g.hero.id==='sari'){
+      const step=g.fx.find(f=>f.skill==='sari-2'&&f.max-f.life<.24);
+      const sash=g.sea?.fx.find(f=>f.kind==='sari-sash'&&f.life>0);
+      const close=g.fx.find(f=>f.skill==='sari-0'&&f.range&&f.life>0);
+      const action=identity.castSlot===3?sash:identity.castSlot===2?step:identity.castSlot===0?close:undefined;
+      if(action){
+        const key=action===close?'hero-motion-sari':'hero-skills-sari';
+        const age=action.max-action.life;
+        const row=action===step?(age>.08?3:2):action===sash&&age<.08?4:5;
+        const angle=action===sash&&sash.heavy&&sash.tx!==undefined&&sash.ty!==undefined?
+          Math.atan2(sash.ty-g.p.y,sash.tx-g.p.x):action.a??0;
+        this.setFrame(hero,key,row*8+facingOctant(angle));
+        hero.y=g.p.y;
+        hero.rotation=0;
+      }
+    }
+    hero.height=hero.width*hero.frame.height/hero.frame.width*(knee||wheelAngle!==null?1:pose.stretch);
+    hero.originY=HERO_FOOT;
     if(g.sea?.leap){
       hero.y-=skyfallLift(g.sea.leap,reduced);
       const radius=g.fx.find(f=>f.skill==='nok-4')?.r??130;
@@ -699,16 +676,11 @@ export class SurvivalScene {
     }
     if(g.hero.id==='lia'){
       const s=g.roster.lia as {shadow:{until:number}|null;hunt:unknown};
-      if(liaStride&&!reduced&&(!attacking||movingBasic)){
-        hero.y-=1.6*Math.sin(Math.PI*this.stridePhase/2)**2;
-        hero.rotation+=.014*Math.sin(Math.PI*this.stridePhase/2);
-      }
       hero.tint=0xbea6e4;
       if(s.shadow&&s.shadow.until>g.t||s.hunt){hero.alpha=.14;hero.casts=false}
     }
     if(g.p.hurt>0)hero.tint=0xffb9aa;
     if(g.p.shield>0)this.circle(this.effects,g.p.x,g.p.y-14,40,GOLD,.1,2);
-    if(g.sea&&(g.sea.stance>0||g.sea.wai>0))this.circle(this.effects,g.p.x,g.p.y,45,g.sea.stance>0?0xf4aac8:GOLD,.12,2);
     this.elapsed+=delta;
     if(g.p.hp<this.previousHp&&!reduced)this.flash=1;
     this.flash=Math.max(0,this.flash-delta/180);
@@ -723,8 +695,7 @@ export class SurvivalScene {
     if(drawHero)drawHero(this,g,painted);
     if(g.sea){
       if(!painted)for(const ally of g.sea.allies){const actor=this.image(ally,3,42);actor.tint=0x99e7ff;actor.alpha=.8}
-      if(!painted)for(const copy of g.sea.images){const actor=this.image(copy,4,90);actor.tint=GOLD;actor.alpha=copy.t*.7}
-      for(const s of g.sea.strikes)this.circle(this.floor,s.x,s.y,s.r,s.kind==='feather'?GOLD:JADE,.12,2);
+      if(g.hero.id!=='sari')for(const s of g.sea.strikes)this.circle(this.floor,s.x,s.y,s.r,s.kind==='feather'?GOLD:JADE,.12,2);
     }
     const labels=this.terrain.labels;
     for(const e of g.enemies){
@@ -793,6 +764,9 @@ export class SurvivalScene {
       }
     }
     labels.finish();
+    if(g.hero.id==='sari')for(const effect of g.fx){
+      if(effect.kind==='sari-keris-impact')this.tellAudio.tempestImpact(effect,this.cueNear(g,effect,effect.r));
+    }
     this.tellAudio.finish(this.runtime.audio,!g.paused&&!g.choosing&&!g.lootModal&&!g.over);
     this.drawJoystick();
   }
@@ -812,17 +786,17 @@ export class SurvivalScene {
     const g=this.runtime.G;
     if(!g)return;
     const zoom=this.runtime.scale,actors=this.terrain.actors;
-    const shake=reducedMotion()?0:Math.min(11,g.shake*.48);
+    const reduced=reducedMotion();
+    const shake=reduced?0:Math.min(11,g.shake*.48);
     const x=g.p.x+Math.sin(this.elapsed*.083)*shake,y=g.p.y+Math.cos(this.elapsed*.069)*shake;
     const halfWidth=this.width/(2*zoom),halfHeight=this.height/(2*zoom);
     const depth=g.world.projectedDepth(x,y);
     const inView=(px:number,py:number,w:number,h:number)=>
       Math.abs(px-x)<=halfWidth+w&&Math.abs(g.world.projectedDepth(px,py)-depth)<=halfHeight+h;
-    const animateScenery=!reducedMotion();
-    actors.begin();
+    actors.begin(reduced?-1:g.t);
     if(!g.raid)for(const actor of this.terrain.scenery){
       if(inView(actor.x,actor.y,actor.width,actor.height)){
-        actors.add(animateScenery?sceneryPose(actor,g.t):actor,actor.y,actor.motion!=='bob');
+        actors.add(reduced?actor:sceneryPose(actor,g.t),actor.y,actor.motion!=='bob');
       }
     }
     for(const [source,actor] of this.sprites){
@@ -830,17 +804,26 @@ export class SurvivalScene {
       actors.add(actor,source.y,actor.casts);
     }
     const hero=this.sprites.get(g.p);
+    if(hero&&g.hero.id==='sari'&&!reduced){
+      const key='hero-skills-sari';
+      for(const echo of g.sea?.images??[]){
+        if(!inView(echo.x,echo.y,hero.width,hero.height))continue;
+        const facing=facingOctant(echo.a??0);
+        actors.add({...hero,key,frame:this.assets.frame(key,3*8+facing),x:echo.x,y:echo.y,
+          tint:echo.slot===4?0xffcc81:0xeaa5ff,rotation:0,flipX:false,alpha:.36},echo.y,false);
+      }
+    }
     if(hero&&g.hero.id==='lia'){
-      const angle=bladeWheelAngle(g,!animateScenery);
+      const angle=bladeWheelAngle(g,reduced);
       if(angle!==null)drawBladeWheel(actors,this.assets,hero,g.p.y,angle);
-      drawShadowstep(actors,this.assets,g,hero,reducedMotion());
+      drawShadowstep(actors,this.assets,g,hero,reduced);
       const s=g.roster.lia as {smoke:unknown;shadow:{x:number;y:number;until:number}|null};
       if(!s.smoke&&s.shadow&&s.shadow.until>g.t)actors.add({...hero,x:s.shadow.x,y:s.shadow.y,alpha:.32,tint:0x8f82dc},s.shadow.y,false);
     }
     const outlet=g.hero.id==='rempit'&&hero?bikeExhaust(hero):undefined;
     if(this.assets.hasEffects(g.hero.id)){
       const key='hero-effects-'+g.hero.id;
-      drawPaintedEffects(g,reducedMotion(),s=>{
+      drawPaintedEffects(g,reduced,s=>{
         const extent=Math.max(s.width,s.height);
         if(!inView(s.x,s.y,extent,extent+s.lift))return;
         this.paint.push(s);
@@ -856,8 +839,18 @@ export class SurvivalScene {
       }
     }
     actors.finish();
-    this.terrain.draw(g,this.width,this.height,zoom,x,y,outlet,this.paint);
+    this.terrain.draw(g,this.width,this.height,zoom,x,y,outlet,this.paint,inView);
     this.paint.length=0;
+    const speaker=g.speaker,actor=speaker&&this.sprites.get(speaker);
+    if(actor&&speaker&&!this.speech.hidden){
+      const head=this.terrain.actorHead(actor,speaker.y);
+      const half=this.speech.offsetWidth/2;
+      const center=THREE.MathUtils.clamp(head.x,half+6,this.width-half-6);
+      this.speech.style.left=center+'px';
+      this.speech.style.top=(head.y-9)+'px';
+      this.speech.style.setProperty('--speech-bottom',this.speech.style.top);
+      this.speech.style.setProperty('--tail-x',(half+head.x-center)+'px');
+    }
     this.playerHealth.hidden=!hero||g.over||!this.width||!this.height;
     if(hero&&!this.playerHealth.hidden){
       this.shrineBuff.hidden=!g.shrineId;

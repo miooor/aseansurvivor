@@ -36,7 +36,8 @@ export async function runRosterCues(capture=()=>{}){
         cast(1);step(31);cast(4);cast(2);check(s.pulses.some(p=>p.redirected),'redirect');shot('Redirected downbeat');step(50);break;
       case 'nadi':{
         const contact=foe(5);contact.stun=0;contact.dmg=10;cast(3);step(1);
-        check(!s.guard,'guard countered');shot('Still Palm counter');step(16);break;
+        check(s.guard?.spent,'the first contact triggers the guard and leaves the circle active');
+        shot('Still Palm circle');step(16);break;
       }
     }
     check(!marks().length,'expiry');rt.toMenu();result.textContent+='PASS '+id+'\n';

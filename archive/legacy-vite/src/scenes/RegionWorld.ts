@@ -1,8 +1,9 @@
 import {drawGoldSultanEffects} from './heroes/dani';
+import {drawNokCombat} from './heroes/nok';
 import * as THREE from 'three';
 import type {Actor, SpriteAssets} from './SpriteAssets';
 import {buildScenery,type SceneryActor} from './ScenerySprites';
-import {StageAtmosphere} from './StageAtmosphere';
+import {StageAtmosphere,type SceneryView} from './StageAtmosphere';
 import {BattleMarks} from './BattleMarks';
 import {BattleLabels} from './BattleLabels';
 import type {RunState} from '../game/runtime.js';
@@ -12,6 +13,9 @@ import {groundMaterial,MIRRORED_TERRAIN,paintedApron,paintedClearing,paintedTrai
 import {SpellRibbons,GROUND_DEPTH} from './SpellRibbons';
 import {drawVannaWeave} from './heroes/vanna';
 import {drawCast,drawCombatTrails,drawImpact,drawGroundSkills} from './three-skill-effects';
+import {drawSariCombat} from './heroes/sari';
+import {SariKerisMesh} from './heroes/sari-keris';
+import {SariTempest} from './heroes/sari-tempest';
 import {AtlasActors} from './AtlasActors';
 import {drawRosterCues} from './RosterCues';
 import {drawSkillVolumes} from './skill-volumes';
@@ -25,6 +29,8 @@ import {roadWidth} from '../content/road-layout.js';
 import {channelUnderBridge,riverPatch,riverSurface} from './RiverSurface';
 import {ELEVATION_SPACING,ELEVATION_STRIDE,TERRACE_STEPS} from '../content/regional-landforms.js';
 import {STAGE_SCENES} from '../content/stage-scenes';
+import {clampLotusAxis,lotusBounds} from '../game/heroes/nadi.js';
+import type {MonkKit} from './heroes/nadi';
 
 const DEPTH=GROUND_DEPTH;
 
@@ -44,6 +50,7 @@ export class RegionWorld{
   private skillLight=new SpellRibbons(true);
   private signatures=new SignatureFeedback();
   private region='';
+  private arenaBuilt=false;
   private elevationAt:(x:number,y:number)=>number=()=>0;
   private heightMap?:THREE.DataTexture;
   readonly floor=new BattleMarks(12,12);
@@ -55,6 +62,9 @@ export class RegionWorld{
   private river?:THREE.ShaderMaterial;
   private gangwayHinge?:THREE.Group;
   private wau?:WauKite;
+  private lotus?:THREE.Sprite;
+  private sariKeris?:SariKerisMesh;
+  private sariTempest?:SariTempest;
   private motion=matchMedia('(prefers-reduced-motion: reduce)');
   constructor(host:HTMLElement,private assets:SpriteAssets){
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
@@ -63,7 +73,7 @@ export class RegionWorld{
     canvas.setAttribute('aria-label','Game field. Move with WASD or arrow keys. Q, E, F and R cast skills. Escape pauses.');
     canvas.hidden=true;host.prepend(canvas);
   }
-  setRegion(world:RunState['world'],arena:{x:number;y:number;r:number}){
+  setRegion(world:RunState['world']){
     if(this.region===world.id)return;
     this.clearTerrain();
     this.region=world.id;
@@ -283,7 +293,6 @@ export class RegionWorld{
     this.scenery=buildScenery(world,this.assets);
     this.atmosphere=new StageAtmosphere(world,this.scenery);
     this.scene.add(this.atmosphere.group);
-    this.buildArena(arena);
     this.batchTerrain();
     this.tailpipe.mesh.renderOrder=19; // Behind the rider and above the road.
     this.scene.add(this.ribbons.mesh,this.tailpipe.mesh,this.skillLight.mesh,this.actors.group,this.labels.group,this.floor.mesh,this.effects.mesh);
@@ -384,7 +393,9 @@ export class RegionWorld{
     for(const mesh of this.scene.children)if(mesh instanceof THREE.Mesh)retired.delete(mesh.geometry);
     for(const geometry of retired)geometry.dispose();
   }
-  private buildArena(arena:{x:number;y:number;r:number}){
+  showRaidArena(arena:{x:number;y:number;r:number}){
+    if(this.arenaBuilt||!this.assets.has('raya-lair'))return;
+    this.arenaBuilt=true;
     const {x,y,r}=arena;
     // The root wall in the painting sits at roughly 37% of its width from centre.
     const size=r/.37;
@@ -418,10 +429,11 @@ export class RegionWorld{
     mesh.position.set(x,h+this.elevationAt(x,y),y*DEPTH);this.scene.add(mesh);
   }
   show(active:boolean){
+    if(!active&&this.lotus)this.lotus.visible=false;
     if(this.renderer.domElement.hidden===!active)return;
     this.renderer.domElement.hidden=!active;
   }
-  draw(g:RunState,w:number,h:number,z:number,x:number,y:number,outlet?:ExhaustOutlet,paint:readonly PaintedSprite[]=[]){
+  draw(g:RunState,w:number,h:number,z:number,x:number,y:number,outlet?:ExhaustOutlet,paint:readonly PaintedSprite[]=[],inView?:SceneryView){
     if(!w||!h)return;
     this.floor.finish();this.effects.finish();
     this.background.setHex(g.raid?0x061016:g.world.id==='kl'?0x182137:0x426a50);
@@ -431,9 +443,18 @@ export class RegionWorld{
     const c=this.camera;c.left=-w/(2*z);c.right=-c.left;c.top=h/(2*z);c.bottom=-c.top;
     const height=this.elevationAt(x,y);
     c.position.set(x,8000+height,y*DEPTH+8000);c.lookAt(x,height,y*DEPTH);c.updateProjectionMatrix();
+    this.drawLotus(g,w/z,h/z);
+    if(g.keris){
+      if(!this.sariKeris){
+        this.sariKeris=new SariKerisMesh();
+        this.scene.add(this.sariKeris);
+      }
+      this.sariKeris.visible=true;
+      this.sariKeris.pose(g.keris,g.t,this.elevationAt(g.keris.x,g.keris.y),c,this.motion.matches);
+    }else if(this.sariKeris)this.sariKeris.visible=false;
     if(this.river)this.river.uniforms.flowTime.value=this.motion.matches?0:g.t;
     this.wau?.draw(g,this.motion.matches);
-    this.atmosphere?.draw(g.t,this.motion.matches,!!g.raid);
+    this.atmosphere?.draw(g.t,this.motion.matches,!!g.raid,inView);
     if(this.gangwayHinge&&g.world.gangway){
       const gate=g.world.gangway,work=g.jettyWork;
       const lowered=gate.open?1:work?.active&&!this.motion.matches?work.elapsed/gate.duration:0;
@@ -445,9 +466,9 @@ export class RegionWorld{
       drawGroundSkills(this.ribbons,g,this.motion.matches);
       for(const f of g.fx){
         if(f.kind==='spell')drawCast(this.ribbons,f,g,this.motion.matches);
-        else if(f.kind!=='tyre')drawImpact(this.ribbons,f,g,this.motion.matches);
+        else if(f.kind!=='tyre'&&!(g.hero.id==='sari'&&(f.flourish==='echo'||f.flourish==='sash')))drawImpact(this.ribbons,f,g,this.motion.matches);
       }
-      for(const f of g.sea?.fx||[])drawImpact(this.ribbons,f,g,this.motion.matches);
+      if(g.hero.id!=='sari')for(const f of g.sea?.fx||[])drawImpact(this.ribbons,f,g,this.motion.matches);
       drawCombatTrails(this.ribbons,g,this.motion.matches);
       drawRosterCues(this.ribbons,g,this.motion.matches);
     }else{
@@ -466,6 +487,14 @@ export class RegionWorld{
     }
     if(g.hero.id==='vanna')drawVannaWeave(this.ribbons,g,this.motion.matches);
     if(g.hero.id==='dani')drawGoldSultanEffects(this.ribbons,g,this.motion.matches);
+    if(g.hero.id==='nok')drawNokCombat(this.ribbons,g,this.motion.matches);
+    if(g.hero.id==='sari')drawSariCombat(this.ribbons,g,this.motion.matches,painted);
+    const flight=g.sea?.kerisFlight;
+    if(flight&&!this.sariTempest){
+      this.sariTempest=new SariTempest();
+      this.scene.add(this.sariTempest.group);
+    }
+    this.sariTempest?.draw(flight,this.ribbons,this.motion.matches);
     this.tailpipe.begin();
     if(g.hero.id==='rempit')drawExhaustPatches(this.tailpipe,g.zones,g.t,this.motion.matches);
     if(g.hero.id==='rempit')for(const mark of g.fx){
@@ -480,6 +509,34 @@ export class RegionWorld{
     drawShrineBeacons(this.skillLight,g,this.motion.matches);
     this.skillLight.finish();
     this.renderer.render(this.scene,c);
+  }
+  private drawLotus(g:RunState,width:number,height:number){
+    const lotus=(g.roster.nadi as MonkKit|undefined)?.lotus;
+    if(!lotus){
+      if(this.lotus)this.lotus.visible=false;
+      return;
+    }
+    if(!this.lotus){
+      const map=this.texture(this.assets.image('nadi-buddha-lotus'));
+      this.lotus=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthTest:false,depthWrite:false}));
+      this.lotus.name='buddha-lotus';
+      this.lotus.renderOrder=55; // Above the battlefield and below combat numbers.
+      this.scene.add(this.lotus);
+    }
+    const sprite=this.lotus,{edgeX,edgeY,radius}=lotusBounds(width,height,lotus.radius);
+    this.camera.updateMatrixWorld();
+    // A camera-space sprite follows the battle viewport as the terrain scrolls below it.
+    sprite.position.set(clampLotusAxis(lotus.x,edgeX),-clampLotusAxis(lotus.y,edgeY),-2)
+      .applyMatrix4(this.camera.matrixWorld);
+    sprite.scale.set(2*radius,2*radius,1);
+    sprite.material.rotation=this.motion.matches?0:(g.t-lotus.start)*-5.4;
+    sprite.material.opacity=Math.min(1,(lotus.until-g.t)*5);
+    const turning=this.motion.matches?0:Math.max(0,1-(g.t-lotus.redirectAt)/.3);
+    const light=1+turning*.25;
+    if(lotus.boostUntil>g.t)sprite.material.color.setScalar(light+.28);
+    else if(lotus.reboundUntil>g.t)sprite.material.color.setRGB(light+.25,light+.12,light*.88);
+    else sprite.material.color.setScalar(light);
+    sprite.visible=true;
   }
   labelBounds(sprite:THREE.Sprite){
     const point=sprite.position.clone().project(this.camera);
@@ -496,8 +553,12 @@ export class RegionWorld{
     return point.set((point.x+1)*this.width/2,(1-point.y)*this.height/2,point.z);
   }
   private clearTerrain(){
+    this.arenaBuilt=false;
     this.wau?.dispose();this.wau=undefined;
     this.atmosphere?.dispose();this.atmosphere=undefined;
+    this.lotus?.material.dispose();this.lotus=undefined;
+    this.sariKeris=undefined;
+    this.sariTempest?.dispose();this.sariTempest=undefined;
     this.scene.remove(this.ribbons.mesh,this.tailpipe.mesh,this.skillLight.mesh,this.actors.group,this.labels.group,this.floor.mesh,this.effects.mesh);
     const geometries=new Set<THREE.BufferGeometry>();
     const materials=new Set<THREE.Material>();

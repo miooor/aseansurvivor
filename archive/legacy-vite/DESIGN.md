@@ -6,7 +6,7 @@ Exported from the project design doc on 2026-11-13. The section "Current decisio
 
 **ASEAN Survivor** is a top-down 2D survive-the-horde game: you pick a hero from a Southeast or East Asian country and travel north from Malaysia to China, fighting the folklore ghosts of each land. It is inspired by the survivor-like genre but uses its own name, art, heroes and rules.
 
-**Story hook.** Ghost Month has come early. The gates of the underworld opened, and the ghosts of every country spilled out and started gathering together. Each stage pushes one step closer to the source of the leak in China, where the gate must be shut.
+**Story hook.** A Southeast Asian survivor takes the road through Malaysia, meets people working the night shift and tangles with the strange monsters outside their doors.
 
 **What makes it different:** each hero has a MOBA-style kit of four skills on top of an auto basic attack.
 
@@ -20,18 +20,23 @@ Core loop:
 
 ## Current decisions
 
+- **Touch controls.** Compact maps close when the player chooses a route. On touch-first devices, nearby residents and the wayfarer offer a Talk button. Quest participants open their lines on approach. Pause offers direct auto-cast selection and a saved left-handed layout with movement on the right and skills on the left.
+
+- **Malaysia travel journal.** Start in Johor. A banked clear earns that stage’s illustrated postcard. Players choose a coast after Johor and can read their collection from the menu. Local field notes and optional quests introduce regional food, people and places. [Campaign and cultural sources](docs/campaign-story.md)
+
 - **Stage elevation.** Each Malaysian stage has two authored landforms, one along a central route and another around an outer landmark. Walkable grades connect raised courts, foothills and flood banks to low ground. Selected forecourts have paved stair approaches. Groves follow field margins, river banks and ridges, with open ground kept clear between them. Elevation changes the battlefield view and preserves existing movement speeds and combat distances.
 - **Stage street life.** Three authored scenes per stage show local work and gathering places. Hawker carts and tables line Jalan Alor, tools and ore collect at the Kinta dredge, and Cengal ribs sit on trestles at the Duyong boat yard. The run clock drives steam, lantern glows, pennants, foliage and moored sampans. Pausing the run freezes the motion, and reduced motion holds the scenes still.
+- **Full stage scenery.** Each playable stage has local props at every landmark approach and along the routes out to the edge of dry ground. Roots, rack frames and heavy work gear stay planted while leaves, hanging cloth and nets bend in the breeze. Kettles steam, work lamps flicker and moored sampans rock in place. Scenery leaves room at road junctions, crossings, paddies, quest stations and open fighting grounds.
 
 - Campaign defeats show the time until the stage boss arrives or the surviving boss’s remaining health. Raid losses name the raid boss. After a defeat or a voluntary end, the survivor can spend their saved payout in the existing Upgrades shop and replay the same stage. Focus starts on the result heading with a short activation delay.
 
-- **Ability specializations.** From the level 3 blessing onward, each hero can trade one property of an existing ability for another. Players may defer the choice, and a chosen path lasts until the run ends. See the [encounter measurements](docs/specializations.md).
+- **Ability specializations.** From the level 3 blessing onward, each hero can trade one property of an existing ability for another and gain a perk tied to their kit. A path should reward a distinct tactic using the hero’s existing inputs and resources. Players may defer the choice, and a chosen path lasts until the run ends. [Encounter measurements](docs/specializations.md)
 
 - **Run equipment.** Weapon, charm and relic share a loadout with head, chest, gloves, belt and boots. Physical offense follows basic attack origin through delayed hits and skill offense follows active abilities. Contact and falling durians use physical defense. Hostile spells, projectiles and telegraphed areas use skill defense. Matching armor reductions add before Guard and reactive defenses. The Technique Sash upgrades the equipped survivor’s named Q at cast time, including its cooldown and rank-scaled effects. Gear resets at the start of a run.
 
 - **Destination rewards.** The mission sheet lists each Johor encounter and each regional quest with its fixed equipment slot. Discovering its landmark adds the slot to the minimap marker and destination picker. Selecting a destination previews the slot before activation. Supply caches award coins and elite chests draw a random slot.
 - **Equipment offers.** Each choice compares the offered item and its effect with the equipment in that slot and names the action. Fixed-slot and mixed-slot offers both say “Lasts this run”.
-- **Regional quests.** Each of the nine stages beyond Johor has a local civilian, an authored itinerary and a regional equipment reward. The fisher uses Chew Jetty’s existing gangway and the kite maker uses the Padang Layang reel. The traveller and fisher wait for the player to regroup. See the [regional quest table](docs/regional-quests.md).
+- **Regional quests.** All twelve optional quests help residents along the route. Quest participants and two seed-selected bystanders per stage speak in dialogue boxes anchored above their sprites. Each of the nine stages beyond Johor has an authored itinerary and a regional equipment reward. The fisher uses Chew Jetty’s existing gangway and the kite maker uses the Padang Layang reel. The traveller and fisher wait for the player to regroup. See the [regional quest table](docs/regional-quests.md).
 
 - **ASEAN expedition.** The Three.js relief atlas doubles as the level selector. Both playable Malaysian routes start in Johor. Selangor follows Kuala Lumpur and precedes Perak on the West Coast route. Clearing Kuala Lumpur still grants Perak access. The West Coast branch ends in Kedah and the East Coast branch runs through Pahang, Terengganu and Kelantan. After a victory, **Next stage** leads to the first missing clear on the selected coast. Clearing the last gap anywhere on that coast shows its ending and continues at the first missing stage on the other coast. Johor counts for both. All ten distinct clears finish Malaysia, with replay available. Later stops preview the intended expansion across all eleven ASEAN member states. The survivor wheel shows twelve playable heroes using their in-game idle sprites. Scrolling brings a hero to the front, with their name between the arrows and their basic attack, three skills and ultimate below.
 
@@ -61,16 +66,16 @@ Core loop:
 
 - **Johor rescue and weapon slice (2026-11-14).** Trapped Traveller is an optional, deliberate market encounter with six captors and one Armoured Palm Stalker. The freed traveller walks to the market bridge. Clearing the ambush and arriving together grants one fixed three-choice weapon offer. The original weapon, charm and relic slots support paused inspection and replacement; ward/charms and hunt/relics are implemented alongside this slice. Exact contracts and evidence are in `docs/johor-rescue.md` and canonical issue #1. Existing caches, survival clock and progression remain; active events block raid entry until resolved.
 
-- **Hero signatures (2026-11-14).** Each existing kit gains a distinct loop: Fadli charges a healing Sanctuary through basic attacks; Kama converts movement into a Redline dash; Nok chains alternating techniques into an area finisher; Lan builds High Tide through hits on slowed enemies for an empowered troupe; Sari converts successful counters into a timed Riposte and dash reset. The lobby explains each loop; the HUD shows charge, timing windows, and ready skills. Exact current rules are in README's Hero signatures table. These are run-local powers and do not change saved ownership.
+- **Hero signatures (2026-11-14).** Each existing kit gains a distinct loop: Fadli charges a healing Sanctuary through basic attacks; Kama converts movement into a Redline dash; Nok alternates three knee strikes to send a stronger third crescent; Lan builds High Tide through hits on slowed enemies for an empowered troupe; Sari earns Sash Momentum by swinging a ghost aside or using a heavy ghost as an anchor. The lobby explains each loop; the HUD shows charge, timing windows, and ready skills. Exact current rules are in README's Hero signatures table. These are run-local powers and do not change saved ownership.
 - **Hard mode.** At 3:00 on the stage clock, the player can keep fighting or choose **End run** from pause to bank collected coins. A stage clear requires defeating the stage boss. The boss's base speed is at least 80% of the survivor's base speed, and every 60 s it lives it gains +10% speed and +15% contact damage. Enemy waves grow with elapsed stage time. Raid time is excluded from the stage clock. Tuning lives in `src/game/boss-pacing.js`.
 
-- **Mobile layout.** The lobby keeps the stage, survivor and launch action together and fills the screen; phones at least 360px wide and 800px tall also show the mission facts and the survivor's skill strip. The atlas and lineup expand when selected. Combat keeps skills within thumb reach and puts equipment and run totals in Pause.
+- **Mobile layout.** In combat the phone map button carries the route arrow. Quest and landmark controls open on demand at the edge of the screen. Accepting a quest folds the controls away again. The lobby keeps the stage, survivor and launch action together and fills the screen; phones at least 360px wide and 800px tall also show the mission facts and the survivor's skill strip. The atlas and lineup expand when selected. Combat keeps skills within thumb reach and puts equipment and run totals in Pause.
 - **Three.js runtime.** One frame loop drives the combat simulation, atlas, and battlefield. Three.js renders the camera, 3D terrain, 2.5D actors and props, effects and damage text. Menus and HUD use semantic HTML. Gameplay requires WebGL 2.
 - **Long-term direction.** Build depth through interacting skills, items, and progression in a browser-first 2D game. First establish a compelling, replayable Malaysian chapter. Equipment affixes, persistent build trees, and a broader endgame are future design work, not implemented features.
 
 - **Auto-cast combos.** The player links two skills (Q+E, Q+F, E+F), all four, or none. Linked skills fire together automatically so their combo triggers; the rest are cast by hand with Q, E, F, R.
 - **Combos.** Skills used together get a bonus, e.g. Seruan then Cahaya Fajar (Smite: double damage to stunned ghosts), Wheelie through your own exhaust (Api Wheelie).
-- **Evolutions.** Each survivor has at least one recipe. An earned rank-5 skill and its matching passive unlock a separate evolution blessing. For example, Nur + Pelita unlocks Nur Purnama. The survivor wheel lists recipes on their skills.
+- **Evolutions.** Every survivor has a recipe for Basic, Q, E, F and R, for 60 recipes across the roster. An earned rank-5 skill and its matching passive at level 1 or higher unlock a separate evolution blessing. Ready tracked recipes come first when the picker opens. The survivor wheel lists the recipe and effect under each skill. Evolutions last for the current run.
 - **Power-ups.** Ketupat (restores 35% of max HP), Besi Berani (magnet: pulls in every ember and power-up), Mercun (hits every ghost on screen), Kopi Kaw (3x skill recharge), Payung (6 s invulnerable). Walk across a shrine to gain its blessing for 12 seconds. Its emblem appears above the survivor. The same shrine refreshes the timer, and a different shrine replaces the current blessing. One in seven ordinary random power-ups is a shrine, with equal odds for all 21 variations. At half health or below, the next random power-up is Ketupat if none is on the ground. At most 2 on the map, 25 s gap between drops.
 - **Portal raid.** Once per stage a portal appears off-screen for 60 s. The purple objective arrow follows a walkable route to it. An active quest keeps its own arrow and freezes the rift timer, with the blocker named on the rift HUD. Inside is Hantu Raya, a raid-style boss with telegraphed attacks and a second phase. Reward: Fusion Orb (60%, a free evolution) or a big XP buff (+2 levels, double XP for 60 s), plus 30 coins.
 - **Coins and survivor upgrades.** Coins earned during a run are banked on victory or defeat. The lobby shop spends the shared wallet on nine five-rank upgrades. Each survivor keeps their own ranks and starts each run with those bonuses. Fortune adds a percentage of collected coins to the run payout. Heroes also have unlock prices, with hero and stage locks bypassed in the current test configuration.
@@ -107,15 +112,15 @@ These are design ratings of the **previous kits**, based on how often aiming, ti
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Fadli | 3 | 4 | 3 | 5 | 4 | Keep burn into healing recall. Show the returning light and orbit direction so the player can see when to hold ground. |
 | Kama | 4 | 5 | 4 | 3 | 4 | Igniting two exhaust patches with **Hon Kuat** refunds two seconds of Wheelie. A rider can lay a trail, ignite it and turn for another pass. |
-| Nok | 4 | 5 | 3 | 3 | 5 | **Turning Elbow** clears space normally. During Wai Khru it draws ghosts inward and stuns them, setting up a clustered landing. |
+| Nok | 4 | 5 | 3 | 3 | 5 | **Cyclone Kick** strikes while traveling through a pack. Triple Knee sends three aimed crescents down a lane. |
 | Lan | 4 | 4 | 5 | 4 | 4 | Keep the returning puppet and soak-to-splash troupe. Water threads join each guard to Lan and the ultimate turns the stage into a fountain. |
-| Sari | 4 | 5 | 5 | 5 | 3 | Keep the dash, echo detonation and counter. Give each echo a separate highlight and the ultimate a spreading feather silhouette. |
+| Sari | 4 | 5 | 5 | 5 | 3 | Show the keris at close range, the angled step and its echoes, the sash swing and the flight’s launch, hover and dives. |
 | Auntie Karen | 4 | 4 | 3 | 3 | 3 | **Cash Out** gives target selection a second payoff. Each cashed chope bills one receipt to a different unchoped ghost within 140 of its carrier. |
 | Captain "Pag Pag" Garcia | 2 | 4 | 5 | 3 | 2 | Filipino street cook with a portable stove. Q banks a portion per ghost in the lane. E serves them for healing and steam damage. Three portions leave a delayed boil. F catches one portion on contact. R rolls a stove cart into the horde and vents at the end. |
 | The Gold Sultan | 4 | 4 | 4 | 4 | 3 | **Gold Melting Flamethrower** sweeps three full turns over 1.8 seconds and grants 35% bonus movement speed during the spin. **Bullion Barrage** follows his movement heading. **Gold Dust** boosts damage and basic attack rate. **Make It Rain** automatically targets the largest nearby group and lands five coin waves on a normal cooldown. |
 | Vanna | 2 | 4 | 4 | 5 | 2 | **Running Stitch** links up to three enemies and sets up a stronger Ribbon Cut. **Foldstep** summons a silk familiar that orbits Vanna for four seconds, striking nearby foes and intercepting shots that hit the cloth. Silk Loom holds a 500-unit square for four seconds. It snares incoming enemies until the loom unravels, dealing 36 base damage on entry and every 0.4 seconds. |
 | Keo | 2 | 4 | 4 | 3 | 2 | **Fourfold Echo** lets a timed Q/E/F redirect a pending beat 180 along aim for 40% more pulse damage. The player can conduct a cast already in progress. |
-| Nadi | 2 | 4 | 5 | 4 | 4 | **Thousand Palms** lands 99 close-range strikes. Nine criticals prime **Hand of Buddha**. **Still Palm** counters one hit, and **Buddha’s Refuge** wards an area defended by three spectral monks. |
+| Nadi | 2 | 4 | 5 | 4 | 4 | **Buddha Palm** earns one Recall per hit. **Thousand Palms** adds 20% movement speed and builds Recall on each landed beat. The **Still Palm** ring shoves foes and aims reflected shots at visible enemies outside the ring. A perfect contact fills Recall. Full Recall adds 50% damage to **Hand of Buddha** and widens it to 180 units. Casting it during Thousand Palms ends the flurry and adds 65% of the remaining damage to a 390-unit wave. **Buddha Lotus** gains 25% damage for 0.45 seconds after each rebound. Hand of Buddha steers it and can raise the bonus to 35% for 1.2 seconds with Full Recall. |
 | Lia | 5 | 3 | 5 | 2 | 4 | **Shadowstep** blinks behind an aimed foe or into open space. The same cast conceals Lia, leaves an afterimage and steals life on a backstab. Enabled auto-cast attacks can reveal her when enemies are in range. Crescent Cut sweeps an 88-unit lane and reaches 290 units at base. Blade Wheel turns Lia through a full spin with a large white blade inspired by Timor-Leste’s flag and slows nearby foes. Midnight Hunt chains three blink strikes. |
 
 The prototype move list supplied chain, boomerang, delayed strike and orbit patterns. The League references suggested two decisions worth adapting here: laying something down for a later payoff, and changing a spell’s value by moving after the cast. The resulting skills use the survivors’ tools and existing inputs. [Xayah](https://www.leagueoflegends.com/en-us/champions/xayah/) · [Ekko](https://www.leagueoflegends.com/en-us/champions/ekko/)
@@ -148,14 +153,14 @@ Rides a kapcai: the fastest hero, but fragile.
 Enemy skills and hazards can still damage Kama during Wheelie and Mode Superman.
 
 ### Nok, Muay Thai fighter (Thailand)
-Melee bruiser.
+Muay Thai fighter who can poke from range, close gaps and control lanes with traveling kicks.
 
 | Slot | Skill | What it does |
 | --- | --- | --- |
-| Basic | Bell-Ringer | A short punch combo in front of her. |
-| Q | Ember Flying Knee | Lunge knee-first through a 120° arc, striking each ghost once. Land Turning Elbow within 1.2 seconds to ready the return knee. |
-| E | Turning Elbow | Spinning elbow hitting everything around her. |
-| F | Wai Khru Poise | A ritual dance honouring her teachers: +30% damage and less damage taken for 8 s. |
+| Basic | Bell-Ringer | Strikes nearby ghosts or throws a force wave toward distant ghosts. |
+| Q | Ember Flying Knee | Lunge knee-first and strike each ghost in the forward arc once. The tip hits harder. |
+| E | Cyclone Kick | Travel forward with an extended leg, striking on four beats. A boss can take two hits per cast. |
+| F | Triple Knee | Press F for a left knee crescent, then press F twice more for right and left. The third arc deals 65% more damage. |
 | R | Hanuman Skyfall | Leaps to a point; the landing crushes and stuns a large area. |
 
 ### Cô Lan, water puppeteer (Vietnam)
@@ -170,15 +175,17 @@ A summoner from the water-puppet theatre tradition.
 | R | Festival of Rain | Puppets strike ghosts all over the screen for 8 s. |
 
 ### Sari, pencak silat fighter (Indonesia)
-Agile duelist with counters.
+Sari is a fictional Indonesian duelist. Her footwork draws on the emphasis on coordinated movement and regional variety in Indonesian pencak silat. Her sash swing, returning keris and autonomous flying keris are fantasy abilities. [UNESCO documentation on pencak silat](https://www.unesco.org/archives/multimedia/document-4953) · [Indonesian keris](https://ich.unesco.org/en/RL/indonesian-kris-00112)
+
+A floating keris with a wavy blade and curved hilt stays near Sari’s shoulder. The companion darts at nearby ghosts, giving priority to a ghost snagged by Sash Reversal. Sari also carries a keris for her own slash and returning throw.
 
 | Slot | Skill | What it does |
 | --- | --- | --- |
-| Basic | Returning Kris | A boomerang kris. |
-| Q | Crescent Reap | A crescent kick in a wide arc. |
-| E | Tiger Afterstep | Tiger-step dash; afterimages explode after 0.5 s. |
-| F | Silat Palm Guard | 2.5 s counter stance: invulnerable, ghosts that touch her get hit back. |
-| R | Garuda at Dusk | Garuda feather strikes slam ghosts across the screen. |
+| Basic | Keris Cut | Slashes in a short arc. Throws a returning keris if the nearest visible ghost is farther away. |
+| Q | Crescent Reap | A forward crescent sweep that detonates echoes in its arc. |
+| E | Tiger Afterstep | Steps off the aim line and leaves echoes that burst after 0.5 s. |
+| F | Sash Reversal | Swings one aimed ghost to her flank or swings Sari around a heavy target. Grants Sash Momentum for Q or E. |
+| R | Keris Tempest | Launches five keris for eight seconds. They fly over terrain to living targets, hover, dive, and bank toward the next target. In an empty field they patrol. Ranks 3 and 5 add a blade. Each boss takes up to six dives at 45% damage. |
 
 ### Master Wei, Taoist priest (China), planned
 Yellow Talisman (pins a ghost), Sticky Rice (damaging, slowing ground), Bell of Stillness (freeze nearby ghosts), Bagua Seal (ultimate: locks an area).
@@ -206,15 +213,15 @@ Jiangshi (hops toward you; loses track if you stand still), E Gui / Hungry Ghost
 
 ## Respectful portrayal
 
-- Holy and ritual powers (ustaz, Wai Khru Poise, Taoist rites) are shown as protection, blessing and respect, never as jokes. No real scripture or prayer text is used as an attack name or sound effect.
-- Nadi is a fictional Myanmar monk inspired by Mingun Sayadaw (1911–1993) and his extraordinary recall of the Tipiṭaka. The Buddha statue is a stationary protective ward. Spectral adult monks defend the ward with open palms. [Biographical introduction to The Great Chronicle of Buddhas](https://bps.lk/olib/mi/mi014.pdf)
+- Holy and ritual powers (ustaz, Taoist rites) are shown as protection, blessing and respect, never as jokes. No real scripture or prayer text is used as an attack name or sound effect.
+- Nadi is a fictional Myanmar monk inspired by Mingun Sayadaw (1911–1993) and his extraordinary recall of the Tipiṭaka. His ultimate channels golden light through a stylized lotus blossom. [Biographical introduction to The Great Chronicle of Buddhas](https://bps.lk/olib/mi/mi014.pdf)
 - No places of worship are damaged or used as battlegrounds.
 - Ghosts look spooky but cartoonish; gore stays stylised.
 - Before release, friends from each country review their country's heroes and ghosts.
 
 ## Art direction
 
-Illustrated 2D characters with readable silhouettes, warm edge lighting, jade night environments, and amber UI accents. Three.js camera effects, hit flashes, floating damage and telegraphs provide combat feedback. Heroes now use four-frame walking/riding and attack cycles in all eight directions. Active skills have distinct directional windup/release poses and original synthesized sound cues. Each stage has a distinct open region with seven landmarks, guarded supply caches and a minimap. Regional layouts include kampung fields, canal streets, mining ponds, neon roads, coastal jetties and irrigated paddies. Each has a signature enemy and local ghost mix; see the README region table. Respect reduced-motion preferences for camera feedback and UI transitions.
+Illustrated 2D characters with readable silhouettes, warm edge lighting, jade night environments, and amber UI accents. Three.js camera effects, hit flashes, floating damage and telegraphs provide combat feedback. Heroes use eight-pose walking and riding cycles and four-pose basic attacks in all eight directions. Active skills have distinct directional windup/release poses and original synthesized sound cues. Each stage has a distinct open region with seven landmarks, guarded supply caches and a minimap. Regional layouts include kampung fields, canal streets, mining ponds, neon roads, coastal jetties and irrigated paddies. Each has a signature enemy and local ghost mix; see the README region table. Respect reduced-motion preferences for camera feedback and UI transitions.
 
 ## Combat feedback direction (2026-11-14)
 

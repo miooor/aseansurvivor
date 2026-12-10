@@ -1,3 +1,4 @@
+import {QUEST_VOICES} from '../content/quest-voices.js';
 import {questPropFrames} from '../content/quest-art.js';
 import {stageDestinations} from '../content/encounters.js';
 import {REGIONAL_QUESTS} from '../content/regional-quests.js';
@@ -96,7 +97,8 @@ export function installEncounters(api,equipment){
     for(const d of stageDestinations(g.stage.id)){
       const site=d.steps?g.world.landmarks.find(place=>place.id===d.landmark):d;
       const point=api.safePoint(site.x,site.y,40);
-      const event={...d,...point,status:'available',discovered:false};
+      const event={...d,...point,voice:QUEST_VOICES[d.id],status:'available',discovered:false};
+      if(d.id==='hunt'||d.id==='ward')event.caller=api.safePoint(point.x+64,point.y+18,32);
       if(d.steps){
         event.guidance={...point,verb:'Visit',label:d.name};
         event.description+=' Reward: choose one '+d.slot+'.';

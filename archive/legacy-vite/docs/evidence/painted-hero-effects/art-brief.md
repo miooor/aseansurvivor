@@ -23,6 +23,8 @@ Paint a four-frame strip for each skill. Start with a compact windup, unfold the
 
 Run `python3 tests/hero-effect-sprites.py` with Pillow to decode and check all packaged cells. The automated check compares normalized alpha silhouettes for flipbooks and checks crop boundaries for Nadi’s individual props. The actor contact sheet predates several live-carrier and kit updates. It records the visual review of materials, facing and slot order.
 
+Sari’s current R, Keris Tempest, uses individual flying keris and contact effects driven by the combat simulation. The Sari R strip above documents the original flipbook.
+
 ## Auntie Karen ImageGen prompts
 
 The final actor sheets use five painted views per pose. The side and diagonal views also supply their mirrored facings. The lineup uses the trimmed south-facing idle from motion frame 58.

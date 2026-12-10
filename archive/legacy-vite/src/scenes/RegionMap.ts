@@ -27,7 +27,13 @@ function eventDestination(g:RunState,event:Encounter,rewardLabel:string):Destina
 export class RegionMap {
   private map=document.getElementById('worldMap')!;
   private fullMap=matchMedia('(min-width: 761px) and (min-height: 521px)');
-  private fitMap=()=>{const details=this.map.querySelector('details');if(details)details.open=this.fullMap.matches};
+  private fitMap=()=>{
+    const details=this.map.querySelector('details');
+    if(!details)return;
+    details.open=this.fullMap.matches;
+    const container=this.fullMap.matches?this.gpsHome:details.querySelector('summary');
+    if(container&&this.gps.parentElement!==container)container.prepend(this.gps);
+  };
   private world?:RunState['world'];
   private picker!:HTMLSelectElement;
   private choices='';
@@ -35,6 +41,7 @@ export class RegionMap {
   private routeKey='';
   private nextTurn=0;
   private gps=document.getElementById('objectiveGps')!;
+  private gpsHome=this.gps.parentElement;
   private verb=document.getElementById('gpsVerb')!;
 
   constructor(){this.fullMap.addEventListener('change',this.fitMap)}
@@ -83,10 +90,21 @@ export class RegionMap {
       <title>${hill.name}</title>${[.82,.58].map(radius=>`<polygon points="${Array.from({length:32},(_,i)=>
         contourPoint(hill,i*Math.PI/16,radius).map(n=>Math.round(n+HALF)).join(',')).join(' ')}"/>`).join('')}</g>`).join('');
 
-    this.map.innerHTML=`<details ${this.fullMap.matches?'open':''}><summary><span class="map-toggle-label">Map</span><strong>${w.name}</strong><span id="regionName"></span></summary><svg viewBox="0 0 ${WORLD_SIZE} ${WORLD_SIZE}" role="img" aria-label="${w.name} overview. Player position, elevation contours, crossings and landmarks, including ${featured?.name??w.name}.${wind?' Padang Layang wind lane is marked.':''}"><rect width="${WORLD_SIZE}" height="${WORLD_SIZE}" fill="#233c32"/>`+contours+w.waters.map(r=>`<rect x="${r.x+HALF}" y="${r.y+HALF}" width="${r.w}" height="${r.h}" fill="#5796a3"/>`).join('')+w.roads.map(path=>`<polyline points="${path.map(([x,y])=>[x+HALF,y+HALF].join(',')).join(' ')}" fill="none" stroke="#cbb786" stroke-width="63" opacity=".7"/>`).join('')+w.bridges.map(r=>`<rect x="${r.x+HALF}" y="${r.y+HALF}" width="${r.w}" height="${r.h}" fill="#d1b67d"/>`).join('')+w.rocks.map(r=>`<rect x="${r.x+HALF}" y="${r.y+HALF}" width="${r.w}" height="${r.h}" fill="#899599"/>`).join('')+crossing+'<polyline id="mapRoute" fill="none" stroke="#fff0ac" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+LANDMARKS.map((s,i)=>`<circle data-site="${s.id}" cx="${s.x+HALF}" cy="${s.y+HALF}" r="${s.featured?230:150}" fill="#78887a" ${s.featured?'stroke="#f1c882" stroke-width="64"':''}><title>${i+1}. ${s.name}</title></circle>`).join('')+windLane+'<g id="mapHeading"><path d="M300 0L50 -100L50 100Z" fill="#fff0ac"/></g><circle id="mapPlayer" r="112" fill="#fff2b4" stroke="#162b26" stroke-width="45"/></svg><span id="mapObjective"></span><select aria-label="Route destination" aria-describedby="mapObjective"></select></details>';
+    this.map.innerHTML=`<details ${this.fullMap.matches?'open':''}><summary><span class="map-toggle-label">Map</span><strong>${w.name}</strong><span id="regionName"></span></summary><svg viewBox="0 0 ${WORLD_SIZE} ${WORLD_SIZE}" role="img" aria-label="${w.name} overview. Player position, elevation contours, crossings and landmarks, including ${featured?.name??w.name}.${wind?' Padang Layang wind lane is marked.':''}"><rect width="${WORLD_SIZE}" height="${WORLD_SIZE}" fill="#233c32"/>`+contours+w.waters.map(r=>`<rect x="${r.x+HALF}" y="${r.y+HALF}" width="${r.w}" height="${r.h}" fill="#5796a3"/>`).join('')+w.roads.map(path=>{
+      const byway=path===w.byway.road;
+      return `<polyline points="${path.map(([x,y])=>[x+HALF,y+HALF].join(',')).join(' ')}" fill="none" stroke="${byway?'#e6cc8e':'#cbb786'}" stroke-width="63" opacity=".7">${byway?'<title>'+w.byway.name+'</title>':''}</polyline>`;
+    }).join('')+w.bridges.map(r=>`<rect x="${r.x+HALF}" y="${r.y+HALF}" width="${r.w}" height="${r.h}" fill="#d1b67d"/>`).join('')+w.rocks.map(r=>`<rect x="${r.x+HALF}" y="${r.y+HALF}" width="${r.w}" height="${r.h}" fill="#899599"/>`).join('')+crossing+'<polyline id="mapRoute" fill="none" stroke="#fff0ac" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+LANDMARKS.map((s,i)=>`<circle data-site="${s.id}" cx="${s.x+HALF}" cy="${s.y+HALF}" r="${s.featured?230:150}" fill="#78887a" ${s.featured?'stroke="#f1c882" stroke-width="64"':''}><title>${i+1}. ${s.name}</title></circle>`).join('')+windLane+'<g id="mapHeading"><path d="M300 0L50 -100L50 100Z" fill="#fff0ac"/></g><circle id="mapPlayer" r="112" fill="#fff2b4" stroke="#162b26" stroke-width="45"/></svg><span id="mapObjective"></span><select aria-label="Route destination" aria-describedby="mapObjective"></select></details>';
+    this.fitMap();
     this.picker=this.map.querySelector('select')!;
     this.picker.onkeydown=e=>{if(e.key!=='Tab')e.stopPropagation()};
-    this.picker.onchange=()=>{this.routeKey=''};
+    this.picker.onchange=()=>{
+      this.routeKey='';
+      if(!this.fullMap.matches){
+        const details=this.picker.closest('details')!;
+        details.open=false;
+        details.querySelector('summary')?.focus({preventScroll:true});
+      }
+    };
     const svg=this.map.querySelector('svg')!;
     // Some browsers send a compatibility MouseEvent for the click after a tap.
     let touchStarted=false;
@@ -113,7 +131,9 @@ export class RegionMap {
     document.getElementById('mapPlayer')!.setAttribute('cx',String(g.p.x+HALF));document.getElementById('mapPlayer')!.setAttribute('cy',String(g.p.y+HALF));
     document.getElementById('mapHeading')!.setAttribute('transform',`translate(${g.p.x+HALF} ${g.p.y+HALF}) rotate(${Math.atan2(g.p.face[1],g.p.face[0])*180/Math.PI})`);
     const nearby=LANDMARKS.reduce((a,b)=>Math.hypot(g.p.x-a.x,g.p.y-a.y)<Math.hypot(g.p.x-b.x,g.p.y-b.y)?a:b);
-    document.getElementById('regionName')!.textContent=nearby.name;
+    const {name,plot}=g.world.byway;
+    const atByway=Math.hypot(g.p.x-plot.x-plot.w/2,g.p.y-plot.y-plot.h)<500;
+    document.getElementById('regionName')!.textContent=atByway?name:nearby.name;
     for(const s of LANDMARKS)this.map.querySelector(`[data-site="${s.id}"]`)!.setAttribute('fill',g.exploration.claimed.includes(s.id)?'#d9b96f':g.exploration.visited.includes(s.id)?'#89dfc5':'#78887a');
     const svg=this.map.querySelector('svg')!;
     const gate=g.world.gangway;

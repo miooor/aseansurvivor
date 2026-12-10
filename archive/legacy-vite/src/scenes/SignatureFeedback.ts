@@ -54,12 +54,14 @@ export class SignatureFeedback{
         if(release)ink.glow(knot(lamp),31,gold,.7*release);
         break;
       }
-      case 'nok':{
-        // Corner wraps stack into a double chevron before the third technique.
-        for(const side of [-1,1])for(let i=0;i<2;i++){
-          const reach=35+10*i+release*18;
-          stroke(ink,p,[[side*(reach-8),-45],[side*reach,-36],[side*(reach-8),-27]],3.5,0xff6e52,i<charge||release?1:.24);
-        }break;
+      case 'nok': {
+        const count=charge||(release?3:0);
+        const alpha=charge?1:release*.84;
+        for(let i=0;i<count;i++){
+          const x=p.x+13*(i-(count-1)/2);
+          ink.strip([[x-3,p.y+8,5],[x+2,p.y+8,13]],3.5,gold,alpha,false);
+        }
+        break;
       }
       case 'lan':{
         for(let i=0;i<2;i++){
@@ -70,9 +72,13 @@ export class SignatureFeedback{
         }break;
       }
       case 'sari':{
-        const blade=at(p,28+release*19,-36);
-        arc(ink,blade,14+14*fill,24+10*release,-1.7,1.6,charge||release?5:2.5,0xd884df);
-        if(charge||release)stroke(ink,blade,[[0,-26],[12,-4],[0,26]],3.5,rose);
+        if(charge){
+          // The gold sash knot marks Momentum earned by a successful reversal.
+          const knot=at(p,-30,-29);
+          stroke(ink,knot,[[-8,0],[0,-7],[8,0],[0,7],[-8,0]],2.6,gold);
+          stroke(ink,knot,[[0,6],[-5,13]],2,gold);
+          stroke(ink,knot,[[0,6],[6,12]],2,gold);
+        }
         break;
       }
       case 'mira':{

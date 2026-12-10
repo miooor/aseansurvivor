@@ -57,6 +57,7 @@
 }
 #shopHero:focus-visible,#upgradeShop button:focus-visible{outline:2px solid var(--shop-gold);outline-offset:3px}
 .shop-profile p{margin-top:8px;color:#c3d4c4;font-size:14px;line-height:1.35}
+#shopAvailability{color:#f3d297}
 
 #shopGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .shop-card{
@@ -66,20 +67,24 @@
 }
 .shop-card.shop-max{border-color:#c8a664a8}
 .shop-stat-icon{
-  display:grid;place-items:center;width:48px;height:48px;border:1px solid #77897166;border-radius:3px;
+  display:grid;place-items:center;width:52px;height:52px;border:1px solid #77897166;border-radius:3px;
   background:#102722;box-shadow:inset 0 2px 5px #020b0a88
 }
 .shop-stat-icon i{
-  width:32px;height:32px;background:url('assets/upgrade-icons.png') var(--icon-position) / 300% 300% no-repeat;
-  image-rendering:pixelated
+  width:48px;height:48px;background:url('assets/shop-upgrades.webp') var(--icon-position) / 300% 300% no-repeat;
+  image-rendering:auto
 }
 .shop-card h3{font:600 21px/1.1 var(--serif);color:#ffefd1}
 .shop-card p{color:#c3d4c4;font-size:12px;line-height:1.35;margin-top:4px}
+.shop-card .shop-bonus{color:#f4e5c3;font-variant-numeric:tabular-nums}
 .shop-progress{display:flex;align-items:center;gap:7px;margin-top:9px}
 .shop-pips{display:flex;gap:3px;max-width:84px;flex:1}
 .shop-pips i{flex:1;height:6px;border-radius:1px;background:#0e201d;border:1px solid #87927c50}
 .shop-pips .filled{border-color:#ddaf65;background:#f1ca78;box-shadow:0 0 6px #edc68940}
 .shop-rank{font:600 10px var(--ui);color:#e3cd9e;white-space:nowrap;font-variant-numeric:tabular-nums}
+.shop-action{display:grid;justify-items:stretch;gap:4px;text-align:center}
+.shop-shortfall{color:#e1c998;font-size:11px;font-variant-numeric:tabular-nums}
+.shop-shortfall:empty{display:none}
 .shop-buy{
   display:flex;align-items:center;justify-content:center;gap:5px;min-width:67px;min-height:44px;padding:8px;
   border:1px solid #f9db9a;border-radius:3px;background:linear-gradient(#f0cb83,#d6a859);
@@ -104,4 +109,7 @@
   .shop-tools{gap:8px}
   #shopGrid{grid-template-columns:1fr}
   .shop-card{min-height:88px}
+}
+@media(max-width:360px){
+  #openUpgradeShop{max-inline-size:96px;white-space:normal}
 }

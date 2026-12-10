@@ -1,3 +1,5 @@
+import {runPerkAudit} from './specialization-perks.js';
+
 // Rank-one campaign casts. Each pair measures two different tactical benefits.
 const trials={
   ustaz:{slot:3, points:[[80,0],[250,0]], read:({targets:[near,far]})=>[near.stun,damage(far)]},
@@ -14,13 +16,13 @@ const trials={
     advance(rt,.5);
     return [before-trail.hp,flankDamage];
   }},
-  nok:{slot:1, points:[[270,0],[16,65]], read:({rt,targets})=>{advance(rt,.45);return targets.map(damage)}},
+  nok:{slot:1, points:[[350,0],[16,65]], read:({rt,targets})=>{advance(rt,.45);return targets.map(damage)}},
   lan:{slot:3, points:[[80,0],[265,0]], read:({targets:[near,far]})=>[near.slowT,damage(far)]},
-  sari:{slot:3, points:[[40,0]], read:({rt,g,targets:[near]})=>{
-    g.p.onContact(near);
-    const counter=damage(near);
-    advance(rt,2.8);
-    return [Number(!!g.p.onContact),counter];
+  sari:{slot:3, points:[[145,0],[82,0]], read:({rt,g,targets:[far,near]})=>{
+    const closeDamage=damage(near);
+    near.dead=true;
+    g.cds[3]=0;rt.tryCast(3,false);
+    return [damage(far),closeDamage];
   }},
   asha:{slot:1, points:[[220,0],[220,126]], read:({rt,g,targets:[,far]})=>{
     const edge=damage(far);
@@ -36,14 +38,17 @@ const trials={
     advance(rt,.05);
     return [20-(before-g.p.hp),shove];
   }},
-  dani:{slot:2, points:[], read:({g})=>[g.roster.dani.dust.damage,g.roster.dani.dust.fireRate].map(value=>(value-1)*100)},
+  dani:{slot:2, points:[[120,0]], read:({g,rt,targets:[front]})=>{
+    advance(rt,.5);
+    return [damage(front),(g.roster.dani.dust.fireRate-1)*100];
+  }},
   vanna:{slot:3,points:[[0,45],[0,170]],read:({rt,targets:[near,far]})=>{
     rt.step(50);near.dead=true;advance(rt,.7);return [damage(near),damage(far)];
   }},
   keo:{slot:3, points:[[60,0]], read:({targets:[near]})=>[near.stun,damage(near)]},
   nadi:{slot:4,points:[],read:({g})=>{
-    const ward=g.roster.nadi.ward;
-    return [ward.until-g.t,ward.radius];
+    const lotus=g.roster.nadi.lotus;
+    return [lotus.until-g.t,lotus.radius];
   }},
   lia:{slot:1, points:[[330,0],[70,0]], read:({targets:[far,near]})=>[damage(far),damage(near)]}
 };
@@ -54,9 +59,16 @@ function advance(rt,seconds){
 }
 function damage(enemy){return 1000-enemy.hp}
 
+function startEncounter(rt,id){
+  rt.newGame(id,0,false,{seed:1701,upgrades:{},autoMode:4});
+  const run=rt.G;
+  run.exploration.visited=run.world.landmarks.map(site=>site.id);
+  return run;
+}
+
 const baseExpected={
-  ustaz:[1,0],rempit:[0,0],nok:[0,0],lan:[3,0],sari:[0,40],asha:[0,0],
-  mira:[0,180],dani:[25,50],vanna:[45,0],keo:[.8,18],nadi:[6,170],lia:[0,32]
+  ustaz:[1,0],rempit:[0,0],nok:[0,0],lan:[3,0],sari:[0,28],asha:[0,0],
+  mira:[0,180],dani:[0,50],vanna:[45,0],keo:[.8,18],nadi:[7,110],lia:[0,32]
 };
 const frame=document.querySelector('iframe'),report=document.querySelector('#report');
 const check=(ok,message)=>{if(!ok)throw Error(message)};
@@ -75,11 +87,10 @@ document.querySelector('#run').onclick=async event=>{
     const key=(key)=>w.dispatchEvent(new w.KeyboardEvent('keydown',{code:'Digit'+key,key,bubbles:true}));
     check(Object.keys(trials).length===$('heroes').children.length,'Cover entire picker');
     for(const [id,trial] of Object.entries(trials)){
-      $('hero-'+id).click();$('start').click();await wait(()=>rt.G?.hero.id===id);
+      await rt.scene.prepareHero(id);
       const samples=[];
       for(const pick of [null,0,1]){
-        rt.newGame(id,0);
-        const g=rt.G;
+        const g=startEncounter(rt,id);
         check(g.specialization===null,'Fresh run '+id);
         if(pick!==null){
           // A queued level 2 must still precede the level 3 offer.
@@ -91,8 +102,7 @@ document.querySelector('#run').onclick=async event=>{
           check(paths().length===2,'Queued level 3 '+id);
           $('up2').click();rt.addXP(g.need);rt.step(0);
           check(!g.specialization&&paths().length===2,'Deferred pair '+id);
-          rt.newGame(id,0);
-          const run=rt.G;
+          const run=startEncounter(rt,id);
           run.level=2;rt.addXP(run.need);rt.step(0);
           check(run.level===3&&paths().length===2,'Pair at level 3 '+id);
           if(!pick)key('1');else $('up1').click();
@@ -122,7 +132,11 @@ document.querySelector('#run').onclick=async event=>{
       rt.toMenu();check(localStorage.getItem('aseanSurvivor.v1')===save,'Save changed '+id);
       report.textContent=rows.join('\n');
     }
-    report.textContent+='\nPASS';
+    const perks=await runPerkAudit(w);
+    rows.push('', 'Kit perks · base | first path | second path');
+    for(const {id,samples} of perks.rows)rows.push(id+'  '+samples.map(values=>values.join('/')).join(' | '));
+    check(!perks.errors.length,perks.errors.join('\n'));
+    report.textContent=rows.join('\n')+'\nPASS';
   }catch(error){report.textContent=rows.join('\n')+'\nFAIL '+error.message}
   finally{button.disabled=false}
 };

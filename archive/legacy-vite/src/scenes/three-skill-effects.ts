@@ -3,6 +3,7 @@ import {MIRA_BASIC_REACH,MIRA_BASIC_HALF_ANGLE} from '../game/heroes/mira.js';
 import {drawOriginalCast,drawOriginalProjectile,drawOriginalStrike} from './heroes/original-five-vfx';
 import {drawRosterCast,drawRosterProjectile,drawRosterContact,hasRosterCast} from './heroes/roster-casts';
 import {drawHeroRelease} from './hero-release';
+import {isNokWave} from '../content/skill-visuals.js';
 import {SpellRibbons,type Knot} from './SpellRibbons';
 import type {Effect,RunState} from '../game/runtime.js';
 
@@ -17,8 +18,9 @@ function curve(batch:SpellRibbons,steps:number,path:(u:number)=>Knot,width:numbe
 }
 
 export function drawCast(batch:SpellRibbons,f:Effect,g:RunState,reduced:boolean){
+  if(f.hero==='sari')return; // Sari uses the same batch as her live echoes and strike markers.
   if(f.hero==='nadi'||f.hero==='dani'&&f.slot!==0)return;
-  if(f.hero==='ustaz'||f.hero==='rempit'||f.hero==='nok'||f.hero==='lan'||f.hero==='sari'){
+  if(f.hero==='ustaz'||f.hero==='rempit'||f.hero==='nok'||f.hero==='lan'){
     drawOriginalCast(batch,f,g,reduced);
     return;
   }
@@ -124,7 +126,7 @@ export function drawCast(batch:SpellRibbons,f:Effect,g:RunState,reduced:boolean)
 
 export function drawCombatTrails(batch:SpellRibbons,g:RunState,reduced:boolean){
   for(const q of g.projs){
-    if(q.kind==='gold-bar')continue;
+    if(q.kind==='gold-bar'||g.hero.id==='nok'&&isNokWave(q)||g.hero.id==='sari'&&q.kind==='kris')continue;
     if(!q.hero&&!q.hitOptions?.hero&&!('origin' in q)&&
       (q.kind!=='nur'||g.hero.id==='ustaz')&&drawOriginalProjectile(batch,q,reduced,g.t))continue;
     const a=Math.atan2(q.vy,q.vx),dx=Math.cos(a),dy=Math.sin(a);
@@ -136,7 +138,7 @@ export function drawCombatTrails(batch:SpellRibbons,g:RunState,reduced:boolean){
     curve(batch,12,u=>at(-45+53*u,Math.sin(u*5)*4,8+7*u),6,ink,1);
     curve(batch,14,u=>at(Math.cos(u*TAU)*9,Math.sin(u*TAU)*7,14),3,ink,1,false);
   }
-  for(const strike of g.sea?.strikes||[])drawOriginalStrike(batch,strike,reduced);
+  if(g.hero.id!=='sari')for(const strike of g.sea?.strikes||[])drawOriginalStrike(batch,strike,reduced);
 }
 
 const inks=new Map<string,number>();

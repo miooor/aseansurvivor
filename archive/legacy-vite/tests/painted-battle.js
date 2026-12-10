@@ -15,7 +15,7 @@ export async function sampleCast(id,slot,{baseline=false,ticks=slot===0?3:6,capt
     document.getElementById('menu').hidden=true;
     g.auto=false;g.cds[0]=slot===0?0:999;g.spawnT=g.durianT=999;
     g.st.crit=0;g.ult=g.hero.ultNeed;
-    for(const [x,y] of [[id==='nadi'?60:86,0],[172,18],[228,-31]]){
+    for(const [x,y] of [[id==='nadi'?60:id==='sari'&&slot===0?175:86,0],[172,18],[228,-31]]){
       const foe=rt.makeGhost('pocong',g.p.x+x,g.p.y+y);
       Object.assign(foe,{hp:9999,maxHp:9999,spd:0,stun:999});
     }
@@ -33,6 +33,19 @@ export async function sampleCast(id,slot,{baseline=false,ticks=slot===0?3:6,capt
     if(id==='dani'&&slot>0){
       const {channel,rain,dust}=g.roster.dani;
       check((slot===2?dust:slot===3?rain:channel?.slot===slot)&&scene.terrain.ribbons.mesh.geometry.drawRange.count>0,'Gold Sultan draws its live skill effect '+slot);
+    }else if(id==='nadi'&&slot===4){
+      const flower=scene.terrain.lotus;
+      check(flower?.visible&&flower.material.map.image.currentSrc.includes('nadi-buddha-lotus'),'Buddha Lotus draws its golden flower');
+    }else if(id==='sari'&&slot===4){
+      const flight=g.sea.kerisFlight,tempest=scene.terrain.sariTempest?.group;
+      check(tempest?.visible&&tempest.children.filter(blade=>blade.visible).length===flight?.blades.length,
+        'Sari draws a world sprite for every live Tempest blade');
+      check(scene.terrain.sariKeris?.visible,'Sari keeps her distinct companion during Tempest');
+      const body=scene.terrain.actors.group.getObjectByName('hero-effects-sari');
+      check(!body?.visible,'Sari Tempest does not draw from the painted effects sheet');
+    }else if(id==='sari'&&slot>0){
+      check(g.fx.some(f=>f.skill==='sari-'+slot)&&scene.terrain.ribbons.mesh.geometry.drawRange.count>0,
+        'Sari draws geometry from the live skill '+slot);
     }else if(!baseline){
       const body=scene.terrain.actors.group.getObjectByName('hero-effects-'+id);
       check(body?.visible,id+' '+slot+' missing batch');
@@ -166,18 +179,19 @@ export async function checkPaintedPhases(capture=()=>{}){
     record('stove cart and contact');
     advance(26);check(!g.roster.mira.wave&&!bodies().some(b=>b.row===4),'crest and impact clear');
 
-    for(const [choice,radius,duration] of [[0,125,8],[1,220,4]]){
+    for(const [choice,radius,duration] of [[0,85,9],[1,145,5]]){
       await scene.prepareHero('nadi');rt.newGame('nadi',0);
       const run=rt.G;run.auto=false;run.cds[0]=999;run.spawnT=999;
       run.level=2;rt.addXP(run.need);rt.step(0);
       document.getElementById('up'+choice).click();
       run.ult=run.hero.ultNeed;rt.tryCast(4);advance(8);
-      const ward=run.roster.nadi.ward;
-      check(ward.radius===radius&&bodies().some(b=>b.row===4&&at(b,ward)&&b.col===0),'statue anchors the specialized ward');
-      check(ward.monks.length===3&&ward.monks.every(m=>bodies().some(b=>b.row===4&&at(b,m))),'three guardian sprites');
+      const lotus=run.roster.nadi.lotus,flower=scene.terrain.lotus;
+      const projected=flower.position.clone().applyMatrix4(scene.terrain.camera.matrixWorldInverse);
+      check(lotus.radius===radius&&flower.visible&&near(flower.scale.x,radius*2),'the flower uses its specialized radius');
+      check(near(projected.x,lotus.x)&&near(projected.y,-lotus.y),'the flower follows the live viewport path');
       record('nadi '+run.specialization.name);
       advance(duration*25+12);
-      check(!run.roster.nadi.ward&&!bodies().some(b=>b.row===4),'ward and guardians expire together');
+      check(!run.roster.nadi.lotus&&!flower.visible,'lotus collision and sprite expire together');
     }
     await checkCoinRain(canvas=>capture(canvas,'coin rain'));
     results.push('coin rain');
