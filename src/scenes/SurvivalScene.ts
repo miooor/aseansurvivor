@@ -68,9 +68,7 @@ export class SurvivalScene {
   private previousHp=0;
   private flash=0;
   private elapsed=0;
-  private guide=document.getElementById('raidGuide')!;
-  private riftStatus=document.getElementById('riftStatus')!;
-  private riftCountdown=document.getElementById('riftCountdown')!;
+  private raidHint=document.getElementById('raidHint')!;
   private joystick=document.getElementById('touchStick')!;
   private damage=document.getElementById('damageTint')!;
   private shrineBuff=document.getElementById('shrineBuff')!;
@@ -212,10 +210,21 @@ export class SurvivalScene {
   private drawEncounter(g:RunState,event:Encounter,reduced:boolean){
     const active=event.status==='active';
     if(!active&&!(event.status==='available'&&event.discovered))return;
-    if(event.track!==undefined&&event.track>=2)return;
+    if(event.id==='hunt'&&active)return;
     const labels=this.terrain.labels;
     const actorPoint=event.companion??event;
     this.circle(this.floor,actorPoint.x,actorPoint.y,42,GOLD,.18,3);
+    if(event.id==='hauntedLantern'){
+      const target=event.target;
+      const lantern=this.questProp(event,questPropFrames.hauntedLantern,85);
+      lantern.tint=target?.flash?0xffeee3:0xff966f;
+      if(target){
+        this.floor.fillStyle(0x3a2221,1).fillRect(event.x-40,event.y+28,80,7);
+        this.floor.fillStyle(0xff966f,1).fillRect(event.x-40,event.y+28,80*Math.max(0,target.hp)/target.maxHp,7);
+      }
+      labels.show(event,event.name,event.x,event.y,85,{size:16,color:'#ffe0af'});
+      return;
+    }
     if(event.id==='ward'){
       this.questProp(event,2,85);
       this.floor.fillStyle(0x102c29,1).fillRect(event.x-40,event.y+28,80,7);
@@ -225,8 +234,7 @@ export class SurvivalScene {
     }
     if(event.id==='hunt'){
       this.questProp(event,1,82,true);
-      const tracker=event.track===undefined?'':' · Track '+(event.track+1)+'/2';
-      labels.show(event,event.name+tracker,event.x,event.y,80,{size:16,color:'#ffe0af'});
+      labels.show(event,event.name,event.x,event.y,80,{size:16,color:'#ffe0af'});
       return;
     }
 
@@ -261,12 +269,13 @@ export class SurvivalScene {
     const actor=this.image(point,0,size,!ground);
     this.setFrame(actor,'quest-props',frame);
     actor.originY=ground?.64:.91;
+    return actor;
   }
 
   private drawRaid(g: RunState,reduced:boolean){
     const state=this.runtime.raid.state;
     if(!state)return;
-    let status='',countdown='';
+    let status='';
     if(g.raid){
       for(const q of state.tele){
         damageCircle(this.floor,q,q.r,0,.9);
@@ -288,20 +297,16 @@ export class SurvivalScene {
         this.tellAudio.danger(e,true);
       }
       if(state.orb)this.image(state.orb,15,55).tint=GOLD;
-      status=state.eclipse?'✦ Eclipse incoming · stand in the gold circle':'HANTU RAYA · Avoid the attack markers';
+      status=state.eclipse?'Eclipse incoming · stand in the gold circle':'Avoid the attack markers';
     }else if(state.portal&&!g.over){
       const p=state.portal;
       const gate=this.image(p,0,150);
       this.setFrame(gate,'raya-portal',0);
       gate.height=gate.width*gate.frame.height/gate.frame.width;
       gate.originY=.92;
-      const active=Object.values(g.encounters).find(event=>event.status==='active');
-      status=active?'Spirit Rift blocked · Finish or abandon '+active.name+' to enter':'Spirit Rift';
-      countdown=active?'':' · '+Math.ceil(p.life)+'s';
     }
-    this.guide.hidden=g.over||!status;
-    if(this.riftStatus.textContent!==status)this.riftStatus.textContent=status;
-    if(this.riftCountdown.textContent!==countdown)this.riftCountdown.textContent=countdown;
+    this.raidHint.hidden=g.over||!status;
+    if(this.raidHint.textContent!==status)this.raidHint.textContent=status;
   }
 
   update(_time:number,delta:number){
@@ -315,7 +320,7 @@ export class SurvivalScene {
     this.terrain.labels.begin();
     if(!g){
       this.atlas.update(delta);
-      this.terrain.labels.finish();this.guide.hidden=true;
+      this.terrain.labels.finish();this.raidHint.hidden=true;
       this.joystick.hidden=true;this.playerHealth.hidden=true;this.damage.style.opacity='0';
       if(this.previousRun)this.terrain.actors.release('hero-effects-'+this.previousRun.hero.id);
       this.tellAudio.finish(this.runtime.audio,false);
@@ -475,7 +480,7 @@ export class SurvivalScene {
       this.circle(this.floor,ward.x,ward.y,ward.r+10,JADE,.14,3);
     }
     for(const e of g.enemies){
-      if(e.dead)continue;
+      if(e.dead||e.stationary)continue;
       const regional=regionalGhost(e.type);
       const folklore=regional?.folklore;
       const size=regional?regional.size*(e.scale??1):e.boss?Math.max(125,e.r*3):CLASSIC_SIZES[e.type]??67;
@@ -728,7 +733,7 @@ export class SurvivalScene {
     }
     const labels=this.terrain.labels;
     for(const e of g.enemies){
-      if(e.dead)continue;
+      if(e.dead||e.stationary)continue;
       if(isExposed(e)){
         if(this.cueNear(g,e,e.r)){
           const height=this.sprites.get(e)?.height??75;
@@ -782,10 +787,12 @@ export class SurvivalScene {
     }
     for(const message of g.texts){
       const age=1-message.life/message.max,lane=message.lane||0,combat=!!message.kind;
-      const lift=combat?(reduced?12:Math.sin(Math.min(1,age*1.25)*Math.PI*.7)*44):0;
+      const routine=message.kind==='damage'||message.kind==='dot';
+      const lift=combat?(reduced?12:Math.sin(Math.min(1,age*1.25)*Math.PI*.7)*(routine?22:44)):0;
       const x=message.x+(combat?lane*9+(reduced?0:lane*age*8):0),y=message.y-25-lift;
-      const pop=combat&&!reduced?1+Math.sin(Math.min(1,age/.22)*Math.PI)*(message.kind==='critical'?.45:.22):1;
-      labels.show(message,message.s,x,message.y,25+lift,{size:message.size,color:message.c,combat},pop,Math.min(1,message.life/message.max*3));
+      const pop=combat&&!routine&&!reduced?1+Math.sin(Math.min(1,age/.22)*Math.PI)*(message.kind==='critical'?.45:.22):1;
+      const opacity=(routine?.72:1)*Math.min(1,message.life/message.max*3);
+      labels.show(message,message.s,x,message.y,25+lift,{size:message.size,color:message.c,combat},pop,opacity);
       if(message.kind==='critical'&&age<.4){
         const a=(1-age/.4)*.6;
         for(let k=0;k<8;k++){const angle=k*Math.PI/4,r=message.size*(.6+age);
@@ -827,7 +834,7 @@ export class SurvivalScene {
     }
     for(const [source,actor] of this.sprites){
       if(!inView(actor.x,source.y,actor.width,actor.height))continue;
-      actors.add(actor,source.y,actor.casts);
+      actors.add(actor,source.y,actor.casts,source===g.p);
     }
     const hero=this.sprites.get(g.p);
     if(hero&&g.hero.id==='lia'){

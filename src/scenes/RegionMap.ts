@@ -2,7 +2,7 @@ import {HALF,WORLD_SIZE} from '../content/world.js';
 import {contourPoint} from '../content/regional-landforms.js';
 import type {Encounter,Point,RunState} from '../game/runtime.js';
 
-type Destination = Point & {key:string; verb:string; label:string};
+type Destination = Point & {key:string; verb:string; label:string; life?:number};
 
 function nearest<T extends Point>(player:Point,points:T[]){
   return points.reduce<T|undefined>((best,point)=>
@@ -13,13 +13,12 @@ function eventDestination(g:RunState,event:Encounter,rewardLabel:string):Destina
   const key='event:'+event.id;
   if(event.status!=='active')return {...event,key,verb:'Visit',label:rewardLabel};
   if(event.guidance)return {...event.guidance,key};
-  if(event.id==='rescue'||(event.id==='hunt'&&event.track===2)){
+  if(event.id==='hunt'&&event.target)return {...event.target,key,verb:'Defeat',label:'Briarback'};
+  if(event.id==='rescue'){
     const enemy=nearest(g.p,g.enemies.filter(e=>!e.dead&&e.encounter===event.id));
-    if(enemy)return {...enemy,key,verb:'Defeat',label:event.id==='hunt'?'Briarback':'Captor'};
-    if(event.id==='rescue')return {...event,key,verb:'Rescue',label:'Traveller'};
-    return {...event,key,verb:'Defeat',label:'Briarback'};
+    if(enemy)return {...enemy,key,verb:'Defeat',label:'Captor'};
+    return {...event,key,verb:'Rescue',label:'Traveller'};
   }
-  if(event.id==='hunt')return {...event,key,verb:'Inspect',label:`Track ${(event.track??0)+1} of 2`};
   if(event.id==='ward')return {...event,key,verb:'Defend',label:'Ward lantern'};
   return {...event,key,verb:'Visit',label:event.name};
 }
@@ -69,7 +68,8 @@ export class RegionMap {
     this.gps.style.setProperty('--turn',angle+'rad');
     this.gps.style.setProperty('--bearing-x',String(Math.cos(angle)));
     this.gps.style.setProperty('--bearing-y',String(Math.sin(angle)));
-    if(this.verb.textContent!==target.verb)this.verb.textContent=target.verb;
+    const action=target.life===undefined?target.verb:target.verb+' · '+Math.ceil(target.life)+'s';
+    if(this.verb.textContent!==action)this.verb.textContent=action;
   }
   private build(w:RunState['world']){
     this.world=w;this.choices='';this.routeKey='';this.points=[];
@@ -103,7 +103,7 @@ export class RegionMap {
       }
     };
   }
-  update(g:RunState|null,portal:Point|null){
+  update(g:RunState|null,portal:(Point & {life:number})|null){
     const visible=!!g&&!g.raid&&!g.over;
     this.gps.hidden=true;
     this.map.hidden=!visible;
@@ -173,7 +173,7 @@ export class RegionMap {
         svg.insertBefore(routeMarker,svg.querySelector('#mapHeading'));
       }
     }else routeMarker?.remove();
-    const rift=portal&&!active?{...portal,key:'rift',verb:'Enter',label:'Spirit Rift'}:undefined;
+    const rift=portal?{...portal,key:'rift',verb:'Enter',label:'Spirit Rift'}:undefined;
     if(rift){
       choices.set(rift.key,rift.label);
       destinations.set(rift.key,rift);
@@ -185,7 +185,8 @@ export class RegionMap {
       this.picker.value=choices.has(selected)?selected:'';
       this.choices=signature;
     }
-    let target=active??destinations.get(this.picker.value)??rift;
+    const selected=destinations.get(this.picker.value);
+    let target=selected?.key==='rift'?selected:active??selected??rift;
     if(!target){
       if(wind&&lookout&&['ready','raising'].includes(wind.phase)&&Math.hypot(g.p.x-lookout.station.x,g.p.y-lookout.station.y)<600){
         target={...lookout.station,key:'wau',verb:'Launch',label:'Padang Layang'};

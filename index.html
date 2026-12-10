@@ -18,23 +18,18 @@
 <div id="gameHost"><div id="damageTint" aria-hidden="true"></div><div id="touchStick" aria-hidden="true" hidden></div></div>
 
 <div id="hud" hidden>
-  <div class="run-xp">
-    <label for="xpbar">XP</label>
-    <progress id="xpbar" aria-label="Experience toward the next level" value="0" max="12"></progress>
-  </div>
+  <progress id="xpbar" aria-label="Experience toward the next level" value="0" max="12"></progress>
   <div id="playerHealth" aria-hidden="true" hidden><div></div><span id="shrineBuff" hidden></span></div>
   <div id="objectiveGps" hidden><span class="gps-pointer" aria-hidden="true">➤</span><strong id="gpsVerb"></strong></div>
   <div id="fieldHud">
 <div id="questPrompts">
-<section id="encounterPrompt" hidden aria-label="Optional encounter">
-  <header class="quest-heading"><span id="eventArt" aria-hidden="true"></span><div><small id="eventState"></small><strong id="eventName"></strong></div></header>
-  <p id="eventDescription"></p>
+<section id="encounterPrompt" hidden aria-labelledby="eventName">
+  <header class="quest-heading"><span id="eventArt" aria-hidden="true"></span><strong id="eventName"></strong></header>
   <p id="eventProgress" aria-live="polite"></p>
-  <progress id="eventMeter" hidden aria-labelledby="eventProgress"></progress>
-  <div class="quest-offer"><button id="eventStart">Accept quest</button><span id="eventReward"></span></div><button id="eventInteract" hidden></button>
-  <details id="eventDetails" hidden><summary>Quest details</summary>
-    <p id="eventBrief"></p><p id="raidRestriction" hidden>Finish or abandon this quest to enter the Spirit Rift.</p>
-    <button id="eventAbandon" hidden>Abandon event</button>
+  <progress id="eventMeter" aria-labelledby="eventName"></progress>
+  <details id="eventDetails"><summary>Quest details</summary>
+    <p id="eventBrief"></p>
+    <button id="eventAbandon" type="button">Abandon quest</button>
   </details>
 </section>
 <section id="jettyPrompt" class="landmark-prompt" hidden aria-labelledby="jettyTitle">
@@ -70,7 +65,7 @@
     <button id="equipmentButton" aria-label="Inspect equipment" title="Inspect equipment" hidden>Gear</button>
     <button class="pause-button" id="pauseButton" aria-label="Pause game" title="Pause (Esc)">Ⅱ</button>
   </div>
-  <div id="bossbar" hidden><div class="name"><span id="bossName"></span><span id="bossWard" hidden>Ward active</span></div><div id="bosstrack"><div id="bossfill"></div></div></div>
+  <div id="bossbar" hidden><div class="name"><span id="bossName"></span><span id="bossWard" hidden>Ward active</span></div><div id="bosstrack"><div id="bossfill"></div></div><p id="raidHint" role="status" hidden></p></div>
   <div id="banner" role="status"></div>
   <section id="npcDialogue" class="landmark-prompt" hidden aria-labelledby="npcName">
     <strong id="npcName"></strong>
@@ -89,7 +84,6 @@
   </div>
 </section>
 <div id="skills" hidden></div>
-<div id="raidGuide" hidden><span id="riftStatus" role="status"></span><span id="riftCountdown"></span></div>
 <aside id="worldMap" aria-label="Region navigation" hidden></aside>
 
 <main class="ov" id="menu">
@@ -172,7 +166,10 @@
             </div>
             <div class="wheel-controls">
               <button id="heroPrevious" aria-label="Previous survivor" aria-keyshortcuts="A">⬅</button>
-              <h3 id="selectedHeroName" aria-live="polite" aria-atomic="true">Ustaz Fadli</h3>
+              <div class="wheel-identity">
+                <span id="selectedHeroFlag" aria-hidden="true"></span>
+                <h3 id="selectedHeroName" aria-live="polite" aria-atomic="true">Ustaz Fadli</h3>
+              </div>
               <button id="heroNext" aria-label="Next survivor" aria-keyshortcuts="D">➡</button>
             </div>
             <p id="heroTitle"></p>
@@ -335,18 +332,23 @@
   <form method="dialog" class="row"><button class="btn" id="closeControls">Ready to survive</button></form>
 </dialog>
 
-<div class="ov" id="levelup" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" hidden>
-  <div class="card">
-    <p class="eyebrow">Level up</p><h2 id="upgradeTitle">Choose your blessing</h2>
-    <p class="blessing-hint">Choose a card or press its number.</p>
-    <div id="recipeTracker">
-      <label for="recipePin">Pin a recipe</label>
-      <select id="recipePin"></select>
-      <span id="recipeProgress" role="status"></span>
-    </div>
-    <div class="ups" id="ups"></div>
-  </div>
-</div>
+<section id="levelup" aria-labelledby="upgradeTitle" hidden>
+  <header class="blessing-heading">
+    <h2 id="upgradeTitle">Choose a blessing</h2>
+    <details id="blessingDetails">
+      <summary>Details</summary>
+      <div class="blessing-options">
+        <p class="blessing-hint">Choose a card or press its number.</p>
+        <div id="recipeTracker">
+          <label for="recipePin">Pin a recipe</label>
+          <select id="recipePin"></select>
+          <span id="recipeProgress" role="status"></span>
+        </div>
+      </div>
+    </details>
+  </header>
+  <div class="ups" id="ups"></div>
+</section>
 
 <div class="ov" id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
   <div class="card" style="max-width:520px">
@@ -360,7 +362,7 @@
 <div class="ov" id="bossChoice" role="dialog" aria-modal="true" aria-labelledby="bossChoiceTitle" hidden>
   <div class="card" style="max-width:520px">
     <p class="eyebrow">The boss has fallen</p><h2 id="bossChoiceTitle">Stage cleared</h2>
-    <p class="sub">Claim your victory now, or keep fighting in hard mode. Your clear is kept either way.</p>
+    <p class="sub">Claim victory now, or face increasingly stronger boss rematches in hard mode. You can bank your stage clear from Pause.</p>
     <div class="row"><button class="btn" id="hardModeGo" type="button">Continue in hard mode</button><button class="btn alt" id="claimVictory" type="button">Claim victory</button></div>
   </div>
 </div>

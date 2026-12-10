@@ -111,7 +111,7 @@ export class SkillAudio {
 
   // One-shot gameplay cues share the master bus but have their own small voice
   // budget, so a level-up chime can never evict an ultimate. `ui` cues ignore
-  // the paused flag because level-up cards and menus are intentionally paused.
+  // the paused flag so menu feedback can play during a pause.
   cue(name,ui=false){
     const ctx=this.context;
     if(!ctx||ctx.state!=='running'||(!ui&&this.paused)||this.muted||this.volume===0||document.hidden||!EVENT_SOUNDS[name])return false;

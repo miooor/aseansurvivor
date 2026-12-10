@@ -122,12 +122,8 @@
   transform:translate(-50%,-100%);z-index:calc(100 * var(--depth));opacity:clamp(0,calc((var(--depth) - .61) * 4),calc(.45 + .55 * var(--front)));
   border:0;background:transparent;padding:0;cursor:pointer;
 }
-.hero[aria-pressed=true]::before,.shop-portrait::before{
+.shop-portrait::before{
   content:'';position:absolute;background:var(--portrait-flag,none) center / contain no-repeat;opacity:.3;pointer-events:none
-}
-.hero[aria-pressed=true]::before{inset:-12% -15% 46%}
-@container (height > 0px){
-  .hero[aria-pressed=true]::before{translate:0 calc(-1 * clamp(0px,(100cqh - var(--figure) - 24px) / 3,64px))}
 }
 .hero::after{content:'';position:absolute;left:22%;right:22%;bottom:1%;height:7%;border-radius:50%;background:#081f1bbb;transform:rotate(-4deg)}
 .hero i{position:absolute;inset:0;z-index:1;background-image:url('assets/survivor-idles.webp');background-size:400% 300%;background-position:var(--portrait);background-repeat:no-repeat;pointer-events:none}
@@ -141,6 +137,8 @@
 .ability.preview-cast .ability-art{outline:2px solid var(--brass);outline-offset:1px}
 .hero:focus-visible{outline:2px dashed var(--ink);outline-offset:0;border-radius:24%}
 .wheel-controls{display:grid;grid-template-columns:44px minmax(0,auto) 44px;align-items:center;justify-content:center;gap:8px}
+.wheel-identity{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+#selectedHeroFlag{flex:none;width:22px;height:16px;background-position:center;background-repeat:no-repeat;background-size:contain}
 #selectedHeroName{font-size:clamp(19px,1.8vw,29px);line-height:1.1;margin:0;overflow-wrap:anywhere;letter-spacing:-.02em}
 .wheel-controls button{display:grid;place-items:center;font:700 23px/1 var(--ui);color:var(--ink);border:0;background:transparent;padding:0;min-height:44px;min-width:44px}
 .wheel-controls button:hover{color:#ffe4a1;transform:scale(1.1)}.wheel-controls button:focus-visible,#unlockHero:focus-visible{outline:2px dashed var(--ink);outline-offset:-3px}
@@ -186,7 +184,7 @@
   background-color:#294740;background-image:url('assets/roster-skill-icons.webp');
   background-size:500% 700%;background-position:var(--icon-col) var(--icon-row);background-clip:padding-box
 }
-.nok-abilities .ability:nth-child(2) .ability-art,.nok-abilities #sk1 .skill-art{
+.nok-abilities .ability:nth-child(2) .ability-art,.nok-abilities #sk1 .skill-art,.nok-abilities [data-art-slot="1"]{
   background: #422723 url('assets/nok-flying-knee.webp') center / cover no-repeat;
 }
 .lia-shadow-abilities .ability-art,.lia-shadow-abilities .skill-art{
@@ -287,6 +285,7 @@
     background-image:url('assets/survivor-idles.webp');background-size:400% 300%
   }
   #menu:not([data-picker]) .wheel-controls{display:block}
+  #menu:not([data-picker]) .wheel-identity{justify-content:start}
   #menu:not([data-picker]) .lineup-stats{justify-content:start}
   #changeSurvivor{justify-self:start;margin-top:4px}
   #menu:not([data-picker]) .mission-launch{position:static;margin:0;padding:10px 12px}

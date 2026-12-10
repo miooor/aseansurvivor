@@ -43,7 +43,7 @@ export function checkJohorRhythm(w,check){
       step(2);
       check('Returning to the extinguished ember collects the drop',!g.gems.includes(reward));
       challenger.dead=true;
-      if(g.choosing)w.document.querySelector('#choices button')?.click();
+      if(g.blessingOpen)w.document.querySelector('#ups button')?.click();
     }
   }
   at(75);

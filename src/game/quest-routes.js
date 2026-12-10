@@ -2,6 +2,9 @@ import {REGIONAL_QUESTS,RESCUE_ROUTE} from '../content/regional-quests.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const REACH=120;
+const ACTION_DONE={File:'Filed',Deliver:'Delivered',Collect:'Collected',Return:'Returned',Pan:'Panned',
+  Weigh:'Weighed',Read:'Read',Set:'Set',Plant:'Planted',Launch:'Launched',Rig:'Rigged'};
+export const reachesQuestPoint=(g,point)=>distance(g.p,point)<=REACH&&g.world.clearLine(g.p,point,g.p.r??16);
 const definitions=Object.fromEntries(Object.values(REGIONAL_QUESTS).map(d=>[d.id,d]));
 definitions.rescue=RESCUE_ROUTE;
 
@@ -15,7 +18,7 @@ function location(world,site){
   }
 }
 
-export function questRoutes(api,spawn,complete){
+export function questRoutes(api,spawn,complete,{jetty,wau}){
   const step=e=>definitions[e.id].steps[e.stepIndex];
   function guide(e,point,verb,label){
     Object.assign(e.guidance,{x:point.x,y:point.y,verb,label});
@@ -41,11 +44,12 @@ export function questRoutes(api,spawn,complete){
   function updateFight(e,current){
     const g=api.G;
     if(!e.fighting){
-      if(distance(g.p,e.destination)>REACH)return;
+      if(!reachesQuestPoint(g,e.destination))return;
       e.fighting=true;
       for(let i=0;i<current.count;i++){
         const angle=i*2*Math.PI/current.count;
-        spawn(e,i===0?g.world.signature:'pocong',e.destination.x+155*Math.cos(angle),e.destination.y+155*Math.sin(angle));
+        spawn(e,i===0?g.world.signature:'pocong',e.destination.x+155*Math.cos(angle),e.destination.y+155*Math.sin(angle),
+          i===0?'Guardian':null);
       }
     }
     let nearest;
@@ -69,7 +73,7 @@ export function questRoutes(api,spawn,complete){
       case 'escort': {
         const remaining=distance(npc,target);
         if(remaining<28){
-          if(distance(g.p,target)<=REACH)advance(e);
+          if(reachesQuestPoint(g,target))advance(e);
           break;
         }
         const [dx,dy]=g.world.routeDirection(npc,target);
@@ -79,8 +83,20 @@ export function questRoutes(api,spawn,complete){
         Object.assign(npc,next);
         break;
       }
-      case 'gangway': if(g.world.gangway.open)advance(e);break;
-      case 'wau': if(g.wauWind.startedAt!==e.previousFlight&&g.wauWind.phase==='gust')advance(e);break;
+      case 'action':
+        if(reachesQuestPoint(g,target)){
+          api.banner(ACTION_DONE[current.verb]+' '+current.item,2);
+          advance(e);
+        }
+        break;
+      case 'gangway':
+        if(g.world.gangway.open)advance(e);
+        else jetty.begin();
+        break;
+      case 'wau':
+        if(g.wauWind.startedAt!==e.previousFlight&&g.wauWind.phase==='gust')advance(e);
+        else wau.begin();
+        break;
     }
   }
   function progress(e){
@@ -88,11 +104,9 @@ export function questRoutes(api,spawn,complete){
     if(e.guidance.verb==='Regroup')return 'Return to the '+definitions[e.id].companionName.toLowerCase()+' to continue.';
     if(e.fighting)return 'Defeat the ghosts at '+target;
     if(current.kind==='escort')return 'Stay with the '+definitions[e.id].companionName.toLowerCase()+' to '+target;
-    if(current.kind==='gangway')return 'Use the Chew Jetty winch to lower the gangway.';
-    if(current.kind==='wau')return 'Raise the wau at '+target;
+    if(current.kind==='gangway')return 'Stay by the winch while the gangway lowers.';
+    if(current.kind==='wau')return 'Reach '+target+' to launch the wau.';
     return current.verb+' '+current.item+' · '+target;
   }
-  return {start,update,progress,meter:e=>[e.stepIndex,definitions[e.id].steps.length],
-    canInteract:e=>step(e).kind==='action',interactLabel:e=>step(e).verb+' '+step(e).item,
-    interact:advance};
+  return {start,update,progress,meter:e=>[e.stepIndex,definitions[e.id].steps.length]};
 }

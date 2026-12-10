@@ -2,9 +2,9 @@
 
 Ticket #5 of [Johor encounter and loot spec #1](https://github.com/miooor/aseansurvivor/issues/1), built on integration `a04dd11`.
 
-Johor's palm grove contains a deliberate hunt marker at (-1800, 1400), separate from the existing cache. Starting reveals only the first track, at (-1650, 1650); investigating reveals the second at (-1300, 1750). The second investigation reveals Briarback, a Thornbound Palm Stalker, in the clearing at (-1100, 1450). Every point is projected to collision-valid ground. Only confirmed damage death of the owned elite completes the hunt. Leaving the grove does not fail it; abandonment is final for the run and removes all owned actors and hazards. Survival, raid arbitration, modal pausing and cleanup use the shared encounter contract.
+Enter the palm-grove quest area at (-1800, 1400) to summon Briarback, a Thornbound Palm Stalker, and two guards. Spawn positions are projected to collision-valid ground. Only confirmed damage death of the owned elite completes the hunt. Leaving the grove does not fail it; abandonment is final for the run and removes all owned actors and hazards. Survival, raid arbitration, modal pausing and cleanup use the shared encounter contract.
 
-Thornbound uses the existing elite health/contact multipliers (3× health, 1.25× contact damage). Charges leave up to five radius-35 patches. Every patch lasts four simulation seconds, with its first 0.6 seconds serving as a harmless warning. Yellow outlined spokes become purple harmful ground, independently of motion. All patches share one player damage cooldown: eight damage at most once per second through the usual mitigation and invulnerability path. At the five-patch cap, new patches are skipped rather than shortening existing lifetimes. The named elite has a purple accent; the track marker disappears during combat to avoid overlapping labels.
+Thornbound uses the existing elite health/contact multipliers (3× health, 1.25× contact damage). Charges leave up to five radius-35 patches. Every patch lasts four simulation seconds, with its first 0.6 seconds serving as a harmless warning. Yellow outlined spokes become purple harmful ground, independently of motion. All patches share one player damage cooldown: eight damage at most once per second through the usual mitigation and invulnerability path. At the five-patch cap, new patches are skipped rather than shortening existing lifetimes. The named elite has a purple accent and the objective arrow follows it during combat.
 
 Completing the hunt offers three distinct relics from the four definitions. The reward and inspection controls use the existing keyboard focus, touch target and atomic equip/skip behavior:
 
@@ -17,9 +17,9 @@ Special effects have named text/ring feedback. Item pulses do not produce extra 
 
 ## Repeatable verification
 
-Run the repository container workflow, open `/tests/johor-hunt.html`, select **Run hunt checks**, keep the tab active, then download the timestamped JSON report. Preview buttons reproduce track, thorn warning, reward and equipped states. Tests stage actual projectiles, enemy charges and hero casts through the existing development runtime and use actual HTML controls. Use a disposable localhost port for end-of-run fixture checks.
+Run the repository container workflow, open `/tests/johor-hunt.html`, select **Run hunt checks**, keep the tab active, then download the timestamped JSON report. Preview buttons reproduce the opening fight, thorn warning, reward and equipped states. Tests stage actual projectiles, enemy charges and hero casts through the existing development runtime and use actual HTML controls. Use a disposable localhost port for end-of-run fixture checks.
 
-Failure cases were defined before implementation: accidental activation, revealing both tracks, blocked objectives, false death attribution, duplicate rewards, warning damage, overlapping cooldowns, early patch eviction, stale hazards, rejected/basic/ultimate casts advancing the pulse, recursive item effects, incorrect audio/signature charge, Bell stacking, lethal rescue resetting on replacement, resource overflow, compounded modifiers, save leakage, overlapping modals and inaccessible controls.
+Failure cases were defined before implementation: activation outside the quest area, blocked objectives, false death attribution, duplicate rewards, warning damage, overlapping cooldowns, early patch eviction, stale hazards, rejected/basic/ultimate casts advancing the pulse, recursive item effects, incorrect audio/signature charge, Bell stacking, lethal rescue resetting on replacement, resource overflow, compounded modifiers, save leakage, overlapping modals and inaccessible controls.
 
 Native Safari on macOS, 2026-11-14:
 

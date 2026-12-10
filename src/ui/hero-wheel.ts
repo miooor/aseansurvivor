@@ -2,7 +2,7 @@ import {menuPortraitPosition} from '../content/hero-art.js';
 import type {SpriteAssets} from '../scenes/SpriteAssets';
 import {createHeroPreview} from './hero-preview';
 
-type WheelHero = {id:string; name:string; country:string; frame:number; flag:string};
+type WheelHero = {id:string; name:string; country:string; frame:number};
 
 // Angle is continuous across the last/first seam. The roster index wraps.
 export function installHeroWheel(heroes:WheelHero[], onSelect:(id:string)=>void, art:SpriteAssets, signal:AbortSignal){
@@ -23,7 +23,6 @@ export function installHeroWheel(heroes:WheelHero[], onSelect:(id:string)=>void,
     button.title=hero.name+' · '+hero.country;button.setAttribute('aria-label',button.title);
     button.style.setProperty('--slot',index*step+'deg');
     button.style.setProperty('--portrait',menuPortraitPosition(hero.frame));
-    button.style.setProperty('--portrait-flag',hero.flag);
     button.innerHTML='<i aria-hidden="true"></i>';
     button.addEventListener('click',()=>{
       const forward=wrap(index-wrap(position));

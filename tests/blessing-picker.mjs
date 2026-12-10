@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import {HEROES} from '../src/content/core.js';
-import {availableEvolutions, newlyAvailableEvolutions, trackingCue, applyEvolution, skillChanges} from '../src/game/blessing-picker.js';
+import {EVOS, HEROES, PASSIVES} from '../src/content/core.js';
+import {SPECIALIZATIONS} from '../src/content/specializations.js';
+import {availableEvolutions, newlyAvailableEvolutions, trackingCue, applyEvolution, skillChanges, skillRankOffer} from '../src/game/blessing-picker.js';
 
 const first = {i:0,item:'kopi'}, second = {i:1,item:'kopi'};
 const recipes = [first,second];
@@ -59,3 +60,10 @@ for(const id of ['rempit','nok','mira','asha','dani','vanna','keo','lia','sari']
 assert.ok(run('nadi',0,2,1).includes('Targets 1 → 2'));
 assert.ok(run('lan',0,4,1).includes('Puppets 3 → 4'));
 assert.ok(run('sari',0,4,1,{evo:{0:true}}).includes('Projectiles 3 → 4'));
+
+for(const choice of [...PASSIVES,...Object.values(EVOS).flat(),...Object.values(SPECIALIZATIONS).flatMap(s=>s.paths)]){
+  assert.ok(choice.summary?.trim()&&!choice.summary.includes('\n'),choice.name+' has a one-line summary');
+}
+const bolts=skillRankOffer({hero:HEROES.ustaz,ranks:[2,1,1,1,1],st:{cd:1},evo:{}},0);
+assert.equal(bolts.summary,'Bolts +1');
+assert.ok(bolts.metrics.includes('Bolts 1 → 2'));

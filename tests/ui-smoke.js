@@ -193,6 +193,7 @@ run.onclick=async()=>{
         return [...$('ups').children];
       }
       const offers=openBlessings();
+      check('Blessing details start collapsed',!$('blessingDetails').open);
       const bolts=offers.find(card=>card.textContent.includes('Nur'));
       const coffee=offers.find(card=>card.textContent.includes('Kopi O'));
       check('Rank five previews the bolt breakpoint and its completed recipe',
@@ -200,9 +201,15 @@ run.onclick=async()=>{
         bolts.querySelector('.available')?.textContent.includes('Nur Purnama'));
       check('First matching passive names the newly eligible evolution',
         coffee?.querySelector('.available')?.textContent.includes('Fajar Penuh'));
+      check('Compact blessing copy gives one effect while preserving recipe details',
+        coffee?.querySelector('.up-summary')?.textContent==='Cooldown −8%'&&
+        coffee.querySelector('.up-effect')?.textContent==='8% shorter cooldowns.');
       check('Passive items keep their category without a skill slot',
         coffee.querySelector('.up-meta strong').textContent==='Passive item' && !coffee.dataset.slot);
       const pin=$('recipePin');
+      $('blessingDetails').querySelector('summary').click();
+      check('Details opens the same blessing hand and makes recipe tracking visible',
+        $('blessingDetails').open&&pin.getClientRects().length>0&&offers.every((card,i)=>$('ups').children[i]===card));
       const track=value=>{
         pin.value=value;
         pin.dispatchEvent(new w.Event('change',{bubbles:true}));
@@ -215,7 +222,7 @@ run.onclick=async()=>{
       pin.focus();
       pin.dispatchEvent(new w.KeyboardEvent('keydown',{key:'1',code:'Digit1',bubbles:true,cancelable:true}));
       check('Changing recipes keeps the original offer and consumes no pick',
-        blessings.choosing && blessings.pending===0 && offers.every((card,i)=>$('ups').children[i]===card) &&
+        blessings.blessingOpen && blessings.pending===0 && offers.every((card,i)=>$('ups').children[i]===card) &&
         bolts.querySelector('.up-tracking').hidden && coffee.querySelector('.up-tracking').textContent==='Advances pin');
       coffee.click();
       check('Picking the ingredient leaves evolution for a separate choice',!blessings.evo[1]);
@@ -274,8 +281,9 @@ run.onclick=async()=>{
     const rosterIcons=new Set();
     for(const [id,country] of [['asha','sg'],['mira','ph'],['dani','bn'],['vanna','kh'],['keo','la'],['nadi','mm'],['lia','tl']]){
       $('hero-'+id).click();
-      const flag=w.getComputedStyle($('hero-'+id),'::before');
-      check(id+' shows its own flag behind the portrait at 30% opacity',flag.backgroundImage.includes('/flags/'+country+'.webp')&&flag.opacity==='0.3');
+      const flag=w.getComputedStyle($('selectedHeroFlag'));
+      check(id+' shows its own flag beside the survivor name',
+        flag.backgroundImage.includes('/flags/'+country+'.webp')&&w.getComputedStyle($('hero-'+id),'::before').backgroundImage==='none');
       const icons=[...$('heroSkills').querySelectorAll('.ability-art')].map(icon=>w.getComputedStyle(icon));
       const artwork=id==='mira'?'pag-pag-icons.webp':id==='lia'?'lia-shadow-icons.svg':id==='nadi'?'mingun-icons.webp':id==='dani'?'gold-sultan-icons.webp':'roster-skill-icons.webp';
       check(id+' shows dedicated artwork for all five attacks',icons.length===5&&icons.every(icon=>icon.backgroundImage.includes(artwork)));
@@ -754,6 +762,69 @@ run.onclick=async()=>{
         baseCooldown>0&&Math.abs(g.cds[1]-baseCooldown*.93)<1e-8&&g.ranks[1]===1);
       rt.toMenu();
     }
+    {
+      const rt=w.__asean;
+      await rt.scene.prepareHero('ustaz');
+      rt.newGame('ustaz',0);
+      $('menu').hidden=true;
+      const g=rt.G;
+      g.auto=false;g.cds[0]=999;g.p.invuln=999;
+      g.spawnT=g.durianT=g.pupT=999;
+      const lantern=g.encounters.hauntedLantern;
+      Object.assign(g.p,{x:lantern.x-90,y:lantern.y});
+      rt.step(50);
+      const source=g.enemies.find(e=>e.type==='hauntedLantern');
+      check('The Haunted Lantern is a targetable quest objective',lantern.status==='active'&&!!source&&!$('eventMeter').hidden);
+      const count=()=>g.enemies.filter(e=>e.encounter===lantern.id&&e!==source&&!e.dead).length;
+      check('The lantern summons its first pair of reinforcements',count()===2);
+      g.p.x-=120;
+      rt.hit(source,20,{kb:[500,0]});rt.step(50);rt.step(50);
+      check('Damage drains the lantern health meter without moving the target',source.x===lantern.x&&source.y===lantern.y&&$('eventMeter').value<source.maxHp);
+      $('pauseButton').click();
+      const pauseClock=g.clock;
+      for(let i=0;i<150;i++)rt.step(50);
+      check('Pause freezes the lantern reinforcements',count()===2&&g.clock===pauseClock);
+      $('resume').click();
+      for(let i=0;i<160;i++)rt.step(50);
+      check('An intact lantern summons more reinforcements',count()===4);
+      for(let i=0;i<160;i++)rt.step(50);
+      check('The lantern caps simultaneous reinforcements',count()===4);
+      rt.hit(source,1e6);rt.step(50);rt.step(50);
+      check('Destroying the lantern ends the waves and awards one belt offer',lantern.status==='completed'&&count()===0&&
+        g.rewards.filter(reward=>reward.event===lantern.id&&reward.slot==='belt').length===1);
+      $('lootSkip').click();
+      rt.toMenu();
+
+      rt.newGame('ustaz',0);
+      $('menu').hidden=true;
+      const clear=rt.G;
+      clear.auto=false;clear.cds[0]=999;clear.p.invuln=999;
+      clear.spawnT=clear.durianT=999;
+      clear.clock=clear.stage.bossAt||180;
+      rt.step(50);
+      const first=clear.boss;
+      rt.kill(first);clear.wonT=0;
+      for(let i=0;i<8;i++)rt.step(50);
+      check('Campaign boss still offers the victory choice',!$('bossChoice').hidden);
+      $('hardModeGo').click();
+      rt.step(50);
+      check('Hard mode announces the first rematch with a countdown',/Boss rematch 1 in/.test($('goal').textContent)&&clear.cleared&&clear.boss===first);
+      clear.clock+=30;rt.step(50);
+      const rematch=clear.boss;
+      check('The local boss returns with more health and damage and a fresh enrage timer',
+        rematch!==first&&rematch.type===first.type&&rematch.maxHp>first.maxHp&&rematch.baseDmg>first.baseDmg&&rematch.enrage===0);
+      const coins=clear.coins;
+      rt.kill(rematch);rt.kill(rematch);
+      const paid=clear.coins===coins+15&&clear.pups.some(p=>p.type==='ketupat');
+      for(let i=0;i<8;i++)rt.step(50);
+      check('Defeating a rematch grants one payout and schedules another',paid&&
+        clear.cleared&&!clear.won&&$('bossChoice').hidden&&/Boss rematch 2 in/.test($('goal').textContent));
+      clear.clock+=30;rt.step(50);
+      check('The second rematch escalates again',clear.boss.maxHp>rematch.maxHp&&clear.boss.baseDmg>rematch.baseDmg);
+      $('pauseButton').click();
+      check('The player can bank the campaign clear during a rematch',!$('pauseEndRun').hidden);
+      rt.toMenu();
+    }
     const westStages=stages.map(([id])=>id);
     const checkVictoryRoute=async(route,cleared,win,title,nextRoute,nextId)=>{
       await setProgress(clearState(cleared));
@@ -914,6 +985,15 @@ run.onclick=async()=>{
     w.__asean.scene.update(0,0);
     const numberLabel=w.__asean.scene.terrain.labels.group.children.find(o=>o.name===damageMessage.s);
     check('Critical numbers render as Three.js text billboards',numberLabel?.isSprite&&numberLabel.material.map.isCanvasTexture);
+    w.__asean.scene.drawTerrain();
+    const actors=w.__asean.scene.terrain.actors.group;
+    check('The survivor has a single depth-independent outline pass',
+      actors.children.filter(mesh=>mesh.name==='survivor-outline'&&mesh.visible&&!mesh.material.depthTest).length===1);
+    damageRun.st.crit=0;
+    w.__asean.hit(target,8);
+    const routine=damageRun.texts.findLast(t=>t.kind==='damage');
+    check('Routine numbers are smaller and clear sooner than critical hits',
+      routine&&routine.size<damageMessage.size&&routine.max<damageMessage.max);
     const fixedLife=damageMessage.life;w.__asean.togglePause();w.__asean.scene.update(0,50);
     check('Damage popups freeze with pause',damageMessage.life===fixedLife);w.__asean.togglePause();
     damageRun.eprojs.push({x:damageRun.p.x,y:damageRun.p.y,vx:0,vy:0,r:8,dmg:7,life:1});
@@ -925,21 +1005,30 @@ run.onclick=async()=>{
     target.dead=true;
     const skill=$('sk1').getBoundingClientRect();
     check('Mobile skills have 44px minimum targets',skill.width>=44&&skill.height>=44);
+    const skillRun=w.__asean.G;
+    skillRun.cds[1]=3.2;skillRun.cds[2]=0;w.__asean.step(0);
+    check('Ready and cooling skills show distinct states and accessible labels',
+      $('sk1').classList.contains('cooling')&&$('sk1').querySelector('.cdn').textContent==='4'&&
+      $('sk1').getAttribute('aria-label').includes('Cooldown 4 seconds')&&
+      $('sk2').classList.contains('ready')&&$('sk2').getAttribute('aria-label').endsWith('Ready'));
     const g=w.__asean.G;g.pending=1;w.__asean.openLevelUp();
     check('Upgrade choices open',!$('levelup').hidden&&$('ups').children.length===3);
-    $('up0').click();check('Upgrade selection resumes gameplay',$('levelup').hidden&&!g.choosing);
+    const cardClock=g.clock;
+    for(let i=0;i<6;i++)w.__asean.step(50);
+    check('The blessing hand keeps the world and skill controls active',g.clock>cardClock&&!$('skills').inert);
+    $('up0').click();check('Selecting a blessing closes the hand',$('levelup').hidden&&!g.blessingOpen);
     for(const reward of ['orb','xp']){
       w.__asean.raid.force(reward);w.__asean.raid.spawnPortal();
       const portal=w.__asean.raid.state.portal;g.p.x=portal.x;g.p.y=portal.y;
       // The previous reward can leave a few frames of hit-stop before portal entry.
       for(let frame=0;frame<40&&!g.raid;frame++)w.__asean.scene.update(0,50);
       check(reward+': walking into portal enters raid',!!g.raid&&!!g.raidBoss);
-      check(reward+': raid has native visual guidance',!$('raidGuide').hidden);
+      check(reward+': raid has native visual guidance',!$('raidHint').hidden);
       const beforeLevel=g.level,beforeEvolutions=Object.keys(g.evo).length;
       w.__asean.kill(g.raidBoss);
       check(reward+': victory begins reward sequence',g.raid.won);
       for(let frame=0;g.raid&&frame<160;frame++){
-        if(g.choosing)$('up0').click();
+        if(g.blessingOpen&&!$('levelup').hidden)$('up0').click();
         if(g.lootModal==='reward')$('lootSkip').click();
         w.__asean.step(50);
       }

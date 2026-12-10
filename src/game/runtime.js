@@ -1,6 +1,6 @@
 import {SHRINES, SHRINE_DURATION, rollShrine} from '../content/shrines.js';
 import {launchBasicVolley,upgradeBasicShot,basicContact,startBasicReturn,steerBasicReturn} from './basic-volley.js';
-import {availableEvolutions, newlyAvailableEvolutions, trackingCue, applyEvolution, skillChanges} from './blessing-picker.js';
+import {availableEvolutions, newlyAvailableEvolutions, trackingCue, applyEvolution, skillRankOffer} from './blessing-picker.js';
 import {basicHitDamage, barrierHealing, castCooldown, remainingSkillCooldown, basicProjectileCount, dawnPierce, fanReach, exhaustDuration, flybyDuration, hornFear, lanternStun, orbitBeads, rankDamage as rm, spannerBounces} from './skill-ranks.js';
 import {SPECIALIZATIONS} from '../content/specializations.js';
 import {hasPractice,placePracticeTargets,practicePrompt} from './signature-practice.js';
@@ -21,6 +21,7 @@ import {installCharms} from './charms.js';
 import {installWard} from './ward.js';
 import {equipmentCastRank,equipmentWalkMultiplier,incomingEquipmentMultiplier,installEquipment} from './equipment.js';
 import {installEncounters} from './encounters.js';
+import {installHauntedLantern} from './haunted-lantern.js';
 import {installJettyGangway} from './jetty-gangway.js';
 import {installWauLookout} from './wau-lookout.js';
 import {createWorld,stageSignature} from '../content/world.js';
@@ -132,6 +133,8 @@ const routeForStage=(id,preferred)=>CAMPAIGN_ROUTES[preferred].includes(id)?pref
   Object.keys(CAMPAIGN_ROUTES).find(route=>CAMPAIGN_ROUTES[route].includes(id));
 const stageOpen=(route,id)=>UNLOCK_ALL||stageAvailable(route,id,SAVE);
 const bossAt=()=>G.stage.bossAt||BOSS_AT;
+const BOSS_REMATCH_INTERVAL=30;
+const BOSS_REMATCH_COINS=15;
 let routePick='west';
 let stagePick=0;
 const veteranSelections=new Set();
@@ -167,8 +170,13 @@ listen(window,'keydown',e=>{
   if(G.lootModal){if(e.code==='Escape'&&G.lootModal==='inspect')equipment.close();return;}
   if(e.target instanceof Element&&e.target.closest('button,summary,#practiceNoCooldown')&&['Space','Enter'].includes(e.code))return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  if(G.choosing)return;
+  if(G.blessingOpen&&!$('levelup').hidden&&/^[1-3]$/.test(e.key)&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    e.preventDefault();
+    if(!e.repeat)pickUp(Number(e.key)-1);
+    return;
+  }
   keys.add(e.code);
-  if(G.choosing){if(e.repeat)return;const n=+e.key;if(n>=1&&n<=3)pickUp(n-1);return}
   if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}
   if(G.paused||G.lootModal||G.over)return;
   if(e.code==='KeyT'){toggleAuto();return}
@@ -217,8 +225,8 @@ function newGame(id,si,practice=false,options={}){
     trackedEvolution:null,specialization:null,technique:SPECIALIZATIONS[id].base,
     ranks:[1,1,1,1,1],cds:[0,0,0,0,0],pass:{},
     enemies:[],projs:[],eprojs:[],gems:[],equipmentDrops:[],fx:[],zones:[],texts:[],durians:[],marbles:[],
-    exploration:{visited:[],claimed:[],guards:{}},orbit:null,spawnT:1,durianT:9,guliT:4,petalT:0,boss:null,bossSpawned:false,
-    shake:0,stop:0,autoMode:setup.autoMode,auto:AUTO_MODES[setup.autoMode].n!=='OFF',evo:{},pups:[],pupT:20,shrineId:null,shrineT:0,kopiT:0,combos:0,events:new Set(),paused:false,choosing:false,over:false,won:false,wonT:0,nextId:1,dmgLog:[]};
+    exploration:{visited:[],claimed:[],guards:{}},orbit:null,spawnT:1,durianT:9,guliT:4,petalT:0,boss:null,bossRematches:0,nextRematchAt:null,
+    shake:0,stop:0,autoMode:setup.autoMode,auto:AUTO_MODES[setup.autoMode].n!=='OFF',evo:{},pups:[],pupT:20,shrineId:null,shrineT:0,kopiT:0,combos:0,events:new Set(),paused:false,choosing:false,blessingOpen:false,over:false,won:false,wonT:0,nextId:1,dmgLog:[]};
   if(!practice&&S.id==='johor'){
     const {x,y}=BUNIAN_WAYFARER;
     G.bunian={...safePoint(x,y),greeted:false};
@@ -282,10 +290,10 @@ function nearest(x,y,range,skip){
 function each(x,y,r,fn){for(const e of G.enemies){if(e.dead||e.nightEcho==='gasp')continue;const dx=e.x-x,dy=e.y-y,rr=r+e.r;if(dx*dx+dy*dy<rr*rr)fn(e,dx,dy)}}
 function text(x,y,s,c='#fff',size=13){if(G.texts.length>=140)G.texts.shift();G.texts.push({x,y,s:String(s),c,size,life:.7,max:.7})}
 function combatNumber(x,y,value,kind){
-  const styles={damage:['#fff9e8',25],critical:['#ffe66b',36],incoming:['#ff6c79',28],heal:['#87ffb5',24],dot:['#e9b4ff',19]};
-  const [c,size]=styles[kind],lane=(G.numberLane=(G.numberLane||0)+1)%5-2;
+  const styles={damage:['#fff9e8',18,.55],critical:['#ffe66b',36,1.05],incoming:['#ff6c79',28,.85],heal:['#87ffb5',24,.85],dot:['#e9b4ff',15,.45]};
+  const [c,size,life]=styles[kind],lane=(G.numberLane=(G.numberLane||0)+1)%5-2;
   if(G.texts.length>=140)G.texts.shift();
-  G.texts.push({x,y,s:(kind==='heal'?'+':'')+Math.round(value),c,size,kind,lane,life:kind==='critical'?1.05:.85,max:kind==='critical'?1.05:.85});
+  G.texts.push({x,y,s:(kind==='heal'?'+':'')+Math.round(value),c,size,kind,lane,life,max:life});
 }
 function puff(x,y,c,n=6,sp=90,size=3){for(let i=0;i<n;i++){const a=visualRand(0,TAU),v=visualRand(.3,1)*sp;G.fx.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:visualRand(.3,.6),max:.6,c,size})}}
 function ring(x,y,r,c,life=.35,flourish){G.fx.push({kind:'ring',...(releaseSlot===undefined?{}:{hero:G.hero.id,slot:releaseSlot}),x,y,r,c,life,max:life,flourish})}
@@ -338,7 +346,7 @@ function hit(e,amt,o={}){
       if(e.vulnerable>0||e.rush>0&&e.stun>0)amt*=UNCURLED_DAMAGE;
     }
   }
-  if(amt>0&&e.hp>0&&!o.dot&&o.damageType!=='environment')observeExposure(G,e,true);
+  if(amt>0&&e.hp>0&&!e.stationary&&!o.dot&&o.damageType!=='environment')observeExposure(G,e,true);
   // noElements: acceptance harnesses isolate kit and item math from elements.
   if(!o.dot&&!G.noElements)applyAilment(e,element,amt,o);
   G.dmgLog.push(G.t,Math.min(amt,Math.max(0,e.hp)));e.hp-=amt;e.flash=.08;if(!o.dot)e.sq=1;
@@ -360,7 +368,7 @@ function kill(e,o={}){
   for(const f of HOOKS.defeat)f(e,o);
   if(G.practice)return;
   for(const f of HOOKS.kill)if(f(e,o)===true)return;
-  if(e.elite&&o.damage&&!e.boss&&!G.raid&&!G.over&&!G.won){
+  if(e.elite&&!e.encounter&&o.damage&&!e.boss&&!G.raid&&!G.over&&!G.won){
     G.equipmentDrops.push({...safePoint(e.x,e.y,G.p.r),event:'elite-'+e.id,
       slot:EQUIPMENT_SLOTS[Math.floor(lootRoll()*EQUIPMENT_SLOTS.length)],collectAt:G.t+.65});
   }
@@ -386,6 +394,15 @@ function kill(e,o={}){
       if(!summon.bossEscort&&!summon.emberRunner&&!summon.bossSummon)continue;
       summon.dead=true;
       puff(summon.x,summon.y,'#9ae5d5',6);
+    }
+    if(e.rematch){
+      G.bossRematches=e.rematch;
+      G.nextRematchAt=G.clock+BOSS_REMATCH_INTERVAL;
+      G.coins+=BOSS_REMATCH_COINS;
+      dropPup(e.x,e.y,'ketupat');
+      banner('Boss rematch '+e.rematch+' cleared · +'+BOSS_REMATCH_COINS+' coins',4);
+      audio.cue('victory');hideBossBar();
+      return;
     }
   }
   if(e.boss){G.won=true;for(const f of HOOKS.cleanup)f();G.wonT=2.5;banner(e.name+' is defeated! '+G.stage.name+' is safe.',4);audio.cue('victory');for(let i=0;i<30;i++)dropGem(e.x+rand(-60,60),e.y+rand(-60,60),5,'soul');for(let i=0;i<20;i++)dropCoin(e.x+rand(-70,70),e.y+rand(-70,70),2);hideBossBar()}
@@ -476,7 +493,7 @@ function hurtPlayer(a,type='physical',smokeBlind=false,attacker,source){
     armHitGrace(p,type,SHRINES[G.shrineId]?.hitGrace??.35);
     p.hurt=.2;p.sq=1;juice(7,.05);
   }
-  combatNumber(p.x,p.y-26,a,type==='ailment'?'dot':'incoming');
+  combatNumber(p.x,p.y-26,a,'incoming');
   if(p.hp<=0){p.hp=0;endGame(false)}
   else if(applied>0&&type===CONTACT&&attacker&&night.venom(attacker))night.status('venom',attacker);
   return applied;
@@ -579,8 +596,8 @@ function toggleAuto(){if(G.practice)return;const autoMode=G.autoMode=(G.autoMode
   const nm=i=>G.hero.skills[i].name;
   const pair=AUTO[G.hero.id].independent?'Auto-cast '+m.n+' when appropriate.':'Auto combo '+m.n+': '+(m.set?nm(m.set[0])+' + '+nm(m.set[1])+' fire together. The other skill and the ultimate are yours to press.':'');
   banner(m.n==='OFF'?'Auto-cast OFF: press Q E F R yourself':m.n==='ALL'?'Auto-cast: all four skills':pair,3.5);updateAutoBtn()}
-function updateAutoBtn(){const b=$('autobtn');if(!b)return;const m=AUTO_MODES[G.autoMode];b.innerHTML='<span>AUTO<br> '+m.n+'</span>';b.classList.toggle('ready',G.auto);b.setAttribute('aria-label','Cycle auto-cast, currently '+m.n);
-  for(let i=1;i<5;i++)if(skEls[i])skEls[i].b.classList.toggle('linked',!!m.set&&m.set.includes(i))}
+function updateAutoBtn(){const b=$('autobtn');if(!b)return;const m=AUTO_MODES[G.autoMode];b.innerHTML='<span>AUTO<br> '+m.n+'</span>';b.setAttribute('aria-label','Cycle auto-cast, currently '+m.n);
+  for(let i=1;i<5;i++)if(skEls[i])skEls[i].b.classList.toggle('linked',G.auto&&(!m.set||m.set.includes(i)))}
 
 /* ---------- Power-ups ---------- */
 const PUPS={
@@ -612,6 +629,7 @@ const GHOSTS={
   toyol:{hp:14,spd:150,r:10,dmg:5,xp:2},
   penanggal:{hp:40,spd:85,r:14,dmg:10,xp:4},
   body:{hp:30,spd:0,r:15,dmg:0,xp:0,fixed:true},
+  hauntedLantern:{hp:320,spd:0,r:34,dmg:0,xp:0,fixed:true},
   minyak:{hp:95,spd:58,r:18,dmg:14,xp:6},
   pontianak:{hp:2800,spd:95,r:30,dmg:20,xp:0,fixed:true},
 };
@@ -761,11 +779,24 @@ function timeline(){
   ev('ring2',135,()=>{banner('Toyol raid!',2.5);for(let i=0;i<16;i++){const[x,y]=spawnPos(20);makeGhost('toyol',x,y)}});
   const B=G.stage.boss;
   if(B.type==='pontianak')ev('scent',bossAt()-15,()=>banner('A sweet smell of frangipani in the air...',5));
-  ev('boss',bossAt(),()=>{const[x,y]=spawnPos(-80);const e=makeGhost(B.type,x,y);
-    Object.assign(e,{boss:true,name:B.name,hp:B.hp*(1+G.level*.02),maxHp:B.hp*(1+G.level*.02),scale:B.scale,r:GHOSTS[B.type].r*B.scale,spd:B.type==='pontianak'?95:72,dmg:20,bt:3,tele:7,scream:4,pinCd:0,lastS:0});
-    Object.assign(e,{baseSpd:e.spd,baseDmg:e.dmg,enrage:0});G.boss=e;showBossBar(B.name);
-    $('goal').textContent='Defeat '+B.name;
-    banner(B.type==='pontianak'?B.name+' is here. Crits pin her in place.':B.name+' is here!',5);juice(10,.1);audio.cue('boss')});
+  ev('boss',bossAt(),()=>spawnStageBoss(0));
+}
+
+function spawnStageBoss(rematch){
+  const {type,name,hp,scale}=G.stage.boss;
+  const [x,y]=spawnPos(-80);
+  const boss=makeGhost(type,x,y);
+  const maxHp=hp*(1+G.level*.02)*(1+.4*rematch),dmg=20*(1+.15*rematch);
+  const spd=type==='pontianak'?95:72;
+  Object.assign(boss,{boss:true,rematch,name,hp:maxHp,maxHp,scale,r:GHOSTS[type].r*scale,spd,dmg,
+    bt:3,tele:7,scream:4,pinCd:0,lastS:0,baseSpd:spd,baseDmg:dmg,enrage:0,
+    arrivalClock:rematch?G.clock:bossAt()});
+  G.boss=boss;
+  showBossBar(name);
+  $('goal').textContent=rematch?'Boss rematch '+rematch:'Defeat '+name;
+  banner(rematch?name+' returns · Boss rematch '+rematch:
+    type==='pontianak'?name+' is here. Crits pin her in place.':name+' is here!',5);
+  juice(10,.1);audio.cue('boss');
 }
 
 function reinforceBoss(boss){
@@ -870,7 +901,7 @@ function runnerEscape(e,p){
 }
 
 function paceBoss(e){
-  const pace=bossPace({speed:e.baseSpd,damage:e.baseDmg,heroSpeed:G.hero.speed,age:G.clock-bossAt()});
+  const pace=bossPace({speed:e.baseSpd,damage:e.baseDmg,heroSpeed:G.hero.speed,age:G.clock-e.arrivalClock});
   e.spd=pace.speed;e.dmg=pace.damage;
   if(pace.enrage>e.enrage){e.enrage=pace.enrage;banner(e.name+' enrages! Faster and stronger.',3);juice(6,.06);audio.cue('enrage')}
 }
@@ -942,6 +973,10 @@ function update(dt){
   if(bannerT>0&&(bannerT-=dt)<=0)$('banner').classList.remove('show');
   if(G.won){for(const g of G.gems)g.mag=true;if((G.wonT-=dt)<=0){offerHardMode();return}}
   if(campaignWorld&&!G.won){
+    if(G.nextRematchAt!==null&&G.clock>=G.nextRematchAt){
+      G.nextRematchAt=null;
+      spawnStageBoss(G.bossRematches+1);
+    }
     updateRouteChallenge(G,{makeGhost,banner,ring},encounters.active());
     if(G.boss&&!G.boss.dead)paceBoss(G.boss);
     if(G.clock>=END_RUN_AT&&!G.events.has('hardMode')){
@@ -1069,6 +1104,7 @@ function update(dt){
     if(e.packRecovery>0)e.packRecovery=Math.max(0,e.packRecovery-dt);
     e.vulnerable=Math.max(0,(e.vulnerable||0)-dt);e.flash=Math.max(0,e.flash-dt);if(e.sq)e.sq=Math.max(0,e.sq-dt*7);
     if(e.burnT>0){e.burnT-=dt;e.burnAcc+=dt;if(e.burnAcc>=.5){e.burnAcc-=.5;hit(e,e.burnDps*.5,{dot:true,slot:e.burnSlot,raw:e.burnRaw});if(e.dead)continue}}
+    if(e.stationary){e.kvx=e.kvy=0;continue}
     if(e.pinCd!==undefined)e.pinCd=Math.max(0,e.pinCd-dt);
     if(isLoomBound(G,e)){
       e.kvx=e.kvy=0;
@@ -1246,8 +1282,8 @@ function update(dt){
   for(const f of HOOKS.update)f(dt);
   // separation (grid)
   const grid=new Map(),C=40;
-  for(const e of G.enemies){if(e.dead)continue;observeExposure(G,e);const k=(Math.floor(e.x/C))+','+(Math.floor(e.y/C));let c=grid.get(k);if(!c)grid.set(k,c=[]);c.push(e)}
-  for(const e of G.enemies){if(e.dead||e.type==='body'||e.boss||isLoomBound(G,e))continue;const cx=Math.floor(e.x/C),cy=Math.floor(e.y/C);
+  for(const e of G.enemies){if(e.dead||e.stationary)continue;observeExposure(G,e);const k=(Math.floor(e.x/C))+','+(Math.floor(e.y/C));let c=grid.get(k);if(!c)grid.set(k,c=[]);c.push(e)}
+  for(const e of G.enemies){if(e.dead||e.stationary||e.type==='body'||e.boss||isLoomBound(G,e))continue;const cx=Math.floor(e.x/C),cy=Math.floor(e.y/C);
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=grid.get((cx+i)+','+(cy+j));if(!c)continue;
       for(const o of c){if(o===e||o.type==='body')continue;const ox=e.x-o.x,oy=e.y-o.y,rr=e.r+o.r,d2=ox*ox+oy*oy;
         if(d2<rr*rr&&d2>.01){const d=Math.sqrt(d2),push=(rr-d)*.5;e.x+=ox/d*push;e.y+=oy/d*push}}}}
@@ -1344,12 +1380,20 @@ function update(dt){
   G.texts=G.texts.filter(t=>t.life>0);
   G.enemies=G.enemies.filter(e=>!e.dead);
 
-  if(G.practice)return;
-  if(G.pending>0&&!G.over&&!G.won)openLevelUp();
 }
 
 /* ---------- Level up ---------- */
 let choices=[];
+const passiveMarks={teh:'»',sambal:'✷',nasi:'✚',kemboja:'❋',pelita:'✦',guli:'•••'};
+const canShowBlessing=()=>G&&!G.practice&&!G.paused&&!G.lootModal&&!G.choosing&&!G.over&&!G.won&&!G.raid?.won;
+function syncBlessingHand(){
+  if(G.blessingOpen&&choices.some(c=>c.type==='evo'&&G.evo[c.ev.i])){
+    // A Fusion Orb can complete an offered evolution while the hand is open.
+    G.pending++;
+    G.blessingOpen=false;
+  }
+  $('levelup').hidden=!G.blessingOpen||!canShowBlessing();
+}
 function updateRecipeTracking(){
   const recipes=EVOS[G.hero.id];
   const recipe=recipes.find(ev=>ev.i===G.trackedEvolution);
@@ -1367,15 +1411,15 @@ function updateRecipeTracking(){
   });
 }
 listen($('recipePin'),'change',()=>{
-  if(!G?.choosing)return;
+  if(!G?.blessingOpen||$('levelup').hidden)return;
   const value=$('recipePin').value;
   G.trackedEvolution=value===''?null:Number(value);
   updateRecipeTracking();
 });
 function openLevelUp(){
-  if(!G||G.practice||G.lootModal||G.choosing||G.over)return;
-  audio.setPaused(true);
-  G.choosing=true;G.pending--;
+  if(!canShowBlessing()||G.blessingOpen)return;
+  G.blessingOpen=true;G.pending=Math.max(0,G.pending-1);
+  $('blessingDetails').open=false;
   const pool=[];
   const recipes=EVOS[G.hero.id];
   G.hero.skills.forEach((s,i)=>{
@@ -1384,15 +1428,15 @@ function openLevelUp(){
     const category=s.ult?'Ultimate':s.key?'Active skill':'Basic attack';
     const item=ev && PASSIVES.find(p=>p.id===ev.item);
     const choice={type:'skill',i,category,target:s,k:'Rank '+(G.ranks[i]+1),
-      t:s.name,metrics:skillChanges(G,i),evolution:ev && `Unlock ${ev.name} with ${s.name} at rank 5 and ${item.name} at level 1 or higher.`};
+      t:s.name,...skillRankOffer(G,i),evolution:ev && `Unlock ${ev.name} with ${s.name} at rank 5 and ${item.name} at level 1 or higher.`};
     pool.push(choice,choice);
   });
-  PASSIVES.forEach(pv=>{const lv=G.pass[pv.id]||0;if(lv<5)pool.push({type:'pass',id:pv.id,category:'Passive item',k:'Level '+(lv+1),t:pv.name,d:pv.desc})});
+  PASSIVES.forEach(pv=>{const lv=G.pass[pv.id]||0;if(lv<5)pool.push({type:'pass',id:pv.id,category:'Passive item',k:'Level '+(lv+1),t:pv.name,d:pv.desc,summary:pv.summary})});
   choices=[];
   const [ev]=availableEvolutions(G,recipes);
   if(ev){
     const target=G.hero.skills[ev.i];
-    choices.push({type:'evo',ev,target,category:'Evolution',t:ev.name,d:ev.d,k:'Evolves '+target.name});
+    choices.push({type:'evo',ev,target,category:'Evolution',t:ev.name,d:ev.d,k:'Evolves '+target.name,summary:ev.summary});
   }
   const offerPaths=G.level-G.pending>=3&&!G.specialization;
   $('levelup').querySelector('.blessing-hint').textContent=offerPaths
@@ -1401,12 +1445,14 @@ function openLevelUp(){
   if(offerPaths){
     const spec=SPECIALIZATIONS[G.hero.id],ability=G.hero.skills[spec.slot];
     choices.unshift(...spec.paths.map(path=>({type:'specialization',path,
-      target:ability,category:'Specialization',t:path.name,d:path.description,k:ability.name+' · This run'})));
+      target:ability,category:'Specialization',t:path.name,d:path.description,k:ability.name+' · This run',summary:path.summary})));
   }
   while(choices.length<3&&pool.length){const c=pool.splice(Math.floor(lootRoll()*pool.length),1)[0];if(!choices.some(x=>x.t===c.t))choices.push(c)}
-  if(!choices.length||offerPaths&&choices.length===2)choices.push({type:'heal',category:'Treat',t:'Kuih Muih',d:'Heal 40 HP.'});
-  $('ups').innerHTML='';
-  choices.forEach((c,i)=>{const b=document.createElement('button');b.className='up';b.id='up'+i;
+  if(!choices.length||offerPaths&&choices.length===2)choices.push({type:'heal',category:'Treat',t:'Kuih Muih',d:'Heal 40 HP.',summary:'Heal 40 HP'});
+  const hand=$('ups');
+  hand.replaceChildren();hand.scrollTop=0;
+  setSkillArtwork(hand,G.hero.id);
+  choices.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.className='up';b.id='up'+i;
     const unlocked=newlyAvailableEvolutions(G,recipes,c);
     const hint=unlocked.length?'Makes evolution available · '+unlocked.map(ev=>ev.name).join(', '):
       c.evolution??'';
@@ -1414,28 +1460,33 @@ function openLevelUp(){
     const slot=c.target && (c.target.key || 'Basic');
     if(slot)b.dataset.slot=slot;
     const badge=slot && (c.target.key || c.type==='evo')?`<b class="up-slot">${slot}</b> `:'';
+    const artSlot=c.target?G.hero.skills.indexOf(c.target):-1;
+    const art=c.id==='kopi'?'<span class="up-coffee"></span>':artSlot<0?(passiveMarks[c.id]??'✚'):
+      `<span class="ability-art${artSlot===0?' basic':''}" data-art-slot="${artSlot}" style="--icon-col:${skillIconColumn(G.hero.id,artSlot)};--portrait:${menuPortraitPosition(menuFrame(G.hero.id))}"></span>`;
     b.innerHTML=`<span class="up-meta"><strong>${badge}${c.category}</strong><kbd aria-label="Pick ${i+1}">${i+1}</kbd></span>
-      <span class="up-tracking" hidden></span><span class="up-title">${c.t}</span>${c.metrics?`<span class="up-values">${c.metrics.map(value=>`<span>${value}</span>`).join('')}</span>`:
+      <span class="up-art" aria-hidden="true">${art}</span><span class="up-tracking" hidden></span><span class="up-title">${c.t}</span><span class="up-summary">${c.summary}</span>${c.metrics?`<span class="up-values">${c.metrics.map(value=>`<span>${value}</span>`).join('')}</span>`:
         `<span class="up-effect">${c.d}</span>`}
       ${c.k?`<span class="up-rank">${c.k}</span>`:''}
       ${hint?`<span class="up-evolution${unlocked.length?' available':''}">${hint}</span>`:''}`;
-    b.onclick=()=>pickUp(i);$('ups').appendChild(b)});
+    b.onclick=()=>{if(choices[i]===c)pickUp(i)};hand.append(b)});
   const pin=$('recipePin'),remaining=recipes.filter(ev=>!G.evo[ev.i]);
   pin.replaceChildren(new Option('No pin',''),...remaining.map(ev=>new Option(ev.name,String(ev.i))));
   pin.value=G.trackedEvolution===null?'':String(G.trackedEvolution);
   pin.disabled=!remaining.length;
   $('recipeTracker').hidden=pin.disabled;
   updateRecipeTracking();
-  $('levelup').hidden=false;$('up0').focus({preventScroll:true});
+  $('levelup').hidden=false;
 }
 function pickUp(i){
-  const c=choices[i];if(!c||!G.choosing)return;
+  const c=choices[i];if(!c||!G?.blessingOpen||!canShowBlessing()||$('levelup').hidden)return;
   if(c.type==='specialization'){G.specialization=c.path;G.technique=c.path.values}
   else if(c.type==='evo'){applyEvolution(G,c.ev);banner('Evolved: '+c.ev.name+'!',3);juice(10,.1)}
   else if(c.type==='skill')G.ranks[c.i]++;
   else if(c.type==='pass'){G.pass[c.id]=(G.pass[c.id]||0)+1;PASSIVES.find(p=>p.id===c.id).apply(G.st,G);equipment.recalculate()}
   else G.p.hp=Math.min(G.p.maxHp,G.p.hp+40);
-  $('levelup').hidden=true;G.choosing=false;audio.cue('blessing',true);updateSkillBar(true);cvs.focus&&cvs.focus();
+  const restoreFocus=$('levelup').contains(document.activeElement);
+  $('levelup').hidden=true;G.blessingOpen=false;audio.cue('blessing',true);updateSkillBar(true);
+  if(restoreFocus)cvs.focus({preventScroll:true});
 }
 
 /* ---------- UI ---------- */
@@ -1578,6 +1629,7 @@ function showHero(id){
   document.documentElement.style.setProperty('--hero-accent',h.identity.color);
   const frame=menuFrame(h.id);
   $('summaryPortrait').style.backgroundPosition=menuPortraitPosition(frame);
+  $('selectedHeroFlag').style.backgroundImage=menuFlag(h.country);
   setSkillArtwork($('heroSkills'),id);
   $('heroTitle').textContent=h.country+' / '+h.identity.title;
   $('heroTrait').textContent=h.identity.name+' — '+h.identity.loop;
@@ -1631,9 +1683,9 @@ function buildSkillBar(){
     const timers=G.hero.id==='dani'&&i===2
       ?`<span class="skill-timers" aria-hidden="true">${cooldown}<span class="buff-time" hidden></span></span>`
       :cooldown;
-    b.innerHTML=`<span class="skill-art" aria-hidden="true"></span><span class="key">${s.key}</span><span class="el" style="color:${el.color}" aria-hidden="true">${el.glyph}</span><span class="nm">${s.name}</span><span class="rk"></span><span class="cd"></span>${timers}`;
+    b.innerHTML=`<span class="skill-art" aria-hidden="true"></span><span class="key">${s.key}</span><span class="el" style="color:${el.color}" aria-hidden="true">${el.glyph}</span><span class="skill-empower" aria-hidden="true" hidden>◆</span><span class="nm">${s.name}</span><span class="rk"></span><span class="cd"></span>${timers}`;
     b.addEventListener('click',()=>{if(G&&!G.paused&&!G.choosing&&!G.lootModal&&!G.over)tryCast(i)});
-    box.appendChild(b);skEls[i]={b,cd:b.querySelector('.cd'),cdn:b.querySelector('.cdn'),rk:b.querySelector('.rk'),buff:b.querySelector('.buff-time')}});
+    box.appendChild(b);skEls[i]={b,cd:b.querySelector('.cd'),cdn:b.querySelector('.cdn'),rk:b.querySelector('.rk'),buff:b.querySelector('.buff-time'),marker:b.querySelector('.skill-empower')}});
   const ab=document.createElement('button');ab.className='sk auto';ab.id='autobtn';ab.title='Toggle auto-cast (T)';
   ab.addEventListener('click',()=>{if(G&&!G.paused&&!G.choosing&&!G.lootModal&&!G.over)toggleAuto()});box.appendChild(ab);updateAutoBtn();
   updateSkillBar(true);
@@ -1644,7 +1696,8 @@ function updateSkillBar(force){
     const identity=G.hero.identity,state=G.identity;
     const empowered=(state.ready??state.charge>=identity.max)&&identity.key.split(' / ').includes(s.key);
     const dust=el.buff?goldDustBuff(G):null;
-    el.b.classList.toggle('empowered',empowered||!!dust);
+    el.b.classList.toggle('empowered',empowered);
+    el.marker.hidden=!empowered;
     el.b.classList.toggle('chain-next',G.hero.id==='nok'&&state.charge>0&&i<4&&i!==state.lastSkill);
     const path=G.specialization&&SPECIALIZATIONS[G.hero.id].slot===i?G.specialization:null;
     const evolution=G.evo[i]&&EVOS[G.hero.id].find(ev=>ev.i===i);
@@ -1652,7 +1705,6 @@ function updateSkillBar(force){
       el.b.querySelector('.nm').textContent=path?.name||evolution.name;
       el.b.title=[s.name,path&&path.name+'. '+path.description,evolution&&evolution.name+'. '+evolution.d].filter(Boolean).join(' · ');
     }
-    el.b.setAttribute('aria-label',[s.key+' '+s.name,path?.name,evolution?.name,empowered&&identity.name+' ready'].filter(Boolean).join(' · '));
     if(el.buff){
       const seconds=dust?Math.ceil(dust.until-G.t):0;
       const buffLabel=dust?seconds+'s':'';
@@ -1663,10 +1715,18 @@ function updateSkillBar(force){
         else el.b.removeAttribute('aria-description');
       }
     }
-    let frac,label='';
-    if(s.ult){frac=G.practice?.noCooldown?0:1-G.ult/G.hero.ultNeed;el.b.classList.toggle('ready',frac<=0);label=frac>0?Math.round((1-frac)*100)+'%':''}
-    else{const full=castCooldown(s,equipmentCastRank(G,i,G.ranks[i]),G.st.cd),remaining=remainingSkillCooldown(G,i);frac=remaining/full;label=remaining>0?Math.ceil(remaining):''}
-    el.cd.style.setProperty('--p',frac.toFixed(3));if(el.cdn.textContent!=String(label))el.cdn.textContent=label;
+    const remaining=remainingSkillCooldown(G,i);
+    const full=castCooldown(s,equipmentCastRank(G,i,G.ranks[i]),G.st.cd);
+    const frac=s.ult?(G.practice?.noCooldown?0:clamp(1-G.ult/G.hero.ultNeed,0,1)):clamp(remaining/full,0,1);
+    const ready=s.ult?frac===0:remaining<=0;
+    const seconds=Math.ceil(remaining);
+    const label=ready?'':s.ult?Math.min(99,Math.round((1-frac)*100))+'%':String(seconds);
+    const status=ready?'Ready':s.ult?label+' charged':'Cooldown '+seconds+(seconds===1?' second':' seconds');
+    const accessibleLabel=[s.key+' '+s.name,path?.name,evolution?.name,empowered&&identity.name+' empowered',status].filter(Boolean).join(' · ');
+    if(el.b.getAttribute('aria-label')!==accessibleLabel)el.b.setAttribute('aria-label',accessibleLabel);
+    el.b.classList.toggle('ready',ready);
+    el.b.classList.toggle('cooling',!ready);
+    el.cd.style.setProperty('--p',frac.toFixed(3));if(el.cdn.textContent!==label)el.cdn.textContent=label;
     if(force)el.rk.textContent='r'+G.ranks[i]}
 }
 // DPS over the last few seconds of game time (pauses don't dilute it); overkill is not counted.
@@ -1679,9 +1739,14 @@ function recentDps(){
   return sum/Math.min(DPS_WINDOW,Math.max(1,G.t));
 }
 function updateHud(){
+  syncBlessingHand();
   const set=(id,v)=>{if(lastHud[id]!==v){lastHud[id]=v;$(id).textContent=v}};
   const m=Math.floor(G.clock/60),s=Math.floor(G.clock%60);set('coinsHud',String(G.coins));set('dps',String(Math.round(recentDps())));
   set('time',m+':'+String(s).padStart(2,'0'));set('lvl',String(G.level));set('kills',String(G.kills));
+  if(G.nextRematchAt!==null){
+    const remaining=Math.max(0,Math.ceil(G.nextRematchAt-G.clock));
+    set('goal','Boss rematch '+(G.bossRematches+1)+' in '+remaining+'s');
+  }
   if(G.setup.veteran){
     const remaining=G.routeChallenge.enemies.filter(e=>!e.dead).length;
     set('veteranRunStatus',remaining?'Veteran · '+remaining+' left':G.routeChallenge.started?'Veteran · Pack cleared':'Veteran');
@@ -1713,7 +1778,9 @@ function updateHud(){
 }
 function runStats(extra=[]){
   const m=Math.floor(G.clock/60),s=Math.floor(G.clock%60);
-  return[[m+':'+String(s).padStart(2,'0'),'Time'],[G.level,'Level'],[G.kills,'Ghosts'],[G.coins,'Coins'],...extra];
+  const stats=[[m+':'+String(s).padStart(2,'0'),'Time'],[G.level,'Level'],[G.kills,'Ghosts'],[G.coins,'Coins']];
+  if(G.cleared)stats.push([G.bossRematches,'Boss rematches']);
+  return stats.concat(extra);
 }
 const canEndRun=()=>G&&!G.practice&&!G.over&&!G.won&&(G.clock>=END_RUN_AT||G.cleared);
 // The boss kill pauses on a choice: bank the clear now, or keep fighting a harder stage and bank it later.
@@ -1722,16 +1789,19 @@ function closeBossChoice(){if(!G?.won||G.over||$('bossChoice').hidden)return fal
 $('claimVictory').onclick=()=>{if(closeBossChoice())endGame(true)};
 $('hardModeGo').onclick=()=>{
   if(!closeBossChoice())return;
-  Object.assign(G,{won:false,cleared:true,clearedAt:G.clock});G.events.add('hardMode');
-  $('goal').textContent='Hard mode';
-  banner('Hard mode · Double the ghosts, tougher and faster, and it keeps climbing. Pause and choose End run to bank your clear.',5);
+  Object.assign(G,{won:false,cleared:true,clearedAt:G.clock,nextRematchAt:G.clock+BOSS_REMATCH_INTERVAL});G.events.add('hardMode');
+  banner('Hard mode · Bosses return stronger. Pause and choose End run to bank your clear.',5);
+  updateHud();
   cvs.focus({preventScroll:true});
 };
 function togglePause(){
   if(!G||G.over||G.choosing||G.lootModal)return;
   G.paused=!G.paused;audio.setPaused(G.paused);keys.clear();$('pause').hidden=!G.paused;
   if(G.paused){
-    $('pauseEndRun').hidden=$('endRunHelp').hidden=!canEndRun();
+    const help=$('endRunHelp');
+    $('pauseEndRun').hidden=help.hidden=!canEndRun();
+    help.textContent=G.cleared?'End your run to save your stage clear and collected coins.':
+      'End your run to save collected coins. Defeat the stage boss to clear the stage.';
     renderRunStats($('pstats'),runStats());$('resume').focus();
   }else cvs.focus({preventScroll:true});
   updateHud();
@@ -1748,7 +1818,7 @@ async function endGame(won,reason){
     {name:S.boss.name,arrivesIn:bossAt()-run.clock};
   run.over=true;
   for(const f of HOOKS.cleanup)f();
-  run.choosing=false;$('levelup').hidden=true;$('pause').hidden=true;
+  run.choosing=false;run.blessingOpen=false;$('levelup').hidden=true;$('pause').hidden=true;
   const fortune=Math.floor(run.coins*run.upgradeStats.coinPercent/100),payout=run.coins+bonus+fortune;
   const rewards=[];
   if(won)rewards.push([bonus,'Clear bonus']);
@@ -1860,13 +1930,13 @@ installNadi(api);
 installLia(api);
 installIdentities(api);
 const equipment=installEquipment(api);
-const encounters=installEncounters(api,equipment);
 const jetty=installJettyGangway(api);
 const wau=installWauLookout(api);
+const encounters=installEncounters(api,equipment,{jetty,wau});
+installHauntedLantern(api,encounters);
 installHunt(api,encounters);
 installWard(api,encounters);
 installCharms(api);
-api.eventActive=encounters.active;
 const raid=installRaid(api);
 const night=installNightFoes(api);
 updateMissionBriefing();
@@ -1897,7 +1967,7 @@ return {
     audio.setPaused(!G||G.paused||G.choosing||G.lootModal||G.over||document.hidden);
     audio.setScene(G?.stage.id,!G?'menu':G.raid?'raid':G.boss&&!G.boss.dead?'boss':G.clock>30?'combat':'explore');
     if(!G){updateHeroPreview(delta);return}
-    if(!G.practice&&G.pending>0&&!G.paused&&!G.choosing&&!G.lootModal&&!G.over&&!G.won)openLevelUp();
+    if(G.pending>0)openLevelUp();
     equipment.sync();
     const dt=Math.min(.05,delta/1000);
     if(!G.paused&&!G.choosing&&!G.lootModal&&!G.over){if(G.stop>0)G.stop-=dt;else update(dt)}

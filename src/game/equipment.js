@@ -247,8 +247,9 @@ export function installEquipment(api){
 
   function open(kind,fromPause=false){
     const g=api.G;
-    if(!g||g.over||g.won||Boolean(g.paused)!==fromPause||g.choosing||g.pending>0||g.lootModal)return;
+    if(!g||g.over||g.won||Boolean(g.paused)!==fromPause||g.choosing||g.lootModal)return;
     const isReward=kind==='reward';
+    if(isReward&&(g.pending>0||g.blessingOpen))return;
     returnFocus=fromPause?$('pauseGear'):isReward?api.canvas:$('equipmentButton');
     if(fromPause)$('pause').hidden=true;
     api.clearInput();

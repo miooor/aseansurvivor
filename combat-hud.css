@@ -1,14 +1,13 @@
 /* The four HUD groups leave the playfield and the movement pad unobstructed. */
 :root{
   --hud-edge:clamp(12px,1.6vw,24px);
-  --hud-top:calc(max(var(--hud-edge),env(safe-area-inset-top)) + 20px);
+  --hud-top:max(var(--hud-edge),calc(env(safe-area-inset-top) + 14px));
   --hud-panel:linear-gradient(118deg,#182c2bf7,#08181bf5);
   --hud-border:#bbab7d94;
   --hud-shadow:0 4px 14px #07131052,inset 0 0 0 2px #142724;
 }
 #hud{inset:0;padding:0;display:block;background:none;font-variant-numeric:tabular-nums}
-.run-xp{position:absolute;inset:calc(env(safe-area-inset-top) + 5px) max(var(--hud-edge),env(safe-area-inset-right)) auto max(var(--hud-edge),env(safe-area-inset-left));display:flex;align-items:center;gap:9px;color:#ffe799;font-size:12px;font-weight:700;text-shadow:0 1px 3px #000}
-#xpbar{display:block;flex:1;min-width:0;height:9px;appearance:none;border:0 solid;border-radius:2px;overflow:clip;background:#091615;outline:1px solid #e2c97d9c}
+#xpbar{position:absolute;inset:env(safe-area-inset-top) 0 auto;display:block;width:100%;height:5px;appearance:none;border:0;background:#091615;pointer-events:none}
 #xpbar::-webkit-progress-bar{background:transparent}
 #xpbar::-webkit-progress-value{background:linear-gradient(#ffe68a,#efb82e)}
 #xpbar::-moz-progress-bar{background:linear-gradient(#ffe68a,#efb82e)}
@@ -52,6 +51,7 @@
 #worldMap #mapObjective{font-size:10px;line-height:1.3;text-align:center}
 #bossbar{position:absolute;top:calc(var(--hud-top) + 62px);left:50%;transform:translateX(-50%);width:min(360px,45vw)}
 #bossbar .name{display:flex;justify-content:center;align-items:center;gap:8px}
+#raidHint{margin-top:4px;color:#eadcff;text-align:center;font-size:11px;text-shadow:0 1px 3px #000,0 1px 5px #000}
 #bossName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #bossWard{flex:none;padding:2px 5px;border:1px solid #6bb3a4;border-radius:3px;background:var(--hud-panel);color:#b3f2df;font:600 10px/1.2 var(--ui);letter-spacing:.05em;text-transform:uppercase}
 #banner{
@@ -69,7 +69,7 @@
 }
 @media(max-width:760px),(max-height:520px){
   #banner{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px)}
-  #hud:has(~ #raidGuide:not([hidden])) #banner{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 124px)}
+  body:has(#levelup:not([hidden])) #banner{top:calc(var(--hud-top) + 130px);bottom:auto}
 }
 #skills{left:auto;right:max(var(--hud-edge),env(safe-area-inset-right));bottom:max(var(--hud-edge),env(safe-area-inset-bottom));transform:none;display:flex;align-items:stretch;width:auto;gap:5px;padding:6px;border-radius:12px 4px 4px 4px}
 #skills .sk{display:block;flex:none;width:70px;height:72px;border:1px solid #aca07880;border-radius:3px;padding:0;background:#0d2423}
@@ -77,21 +77,32 @@
 #skills .nm{position:absolute;bottom:0;left:0;right:0;padding:8px 2px 3px;background:linear-gradient(transparent,#051312eb 48%);font-size:10px;line-height:1.1;color:#fff6e2;z-index:1}
 #skills .key,#skills .rk{z-index:2;background:#071713df;border-radius:2px;line-height:1.3}
 #skills .key{left:2px;top:2px;color:#f6dfa5;padding:0 4px}
-#skills .rk{bottom:auto;top:2px;right:2px;padding:1px 3px;color:#ccdbd2;font-size:8px}
-#skills .cdn{padding-bottom:8px;z-index:1;color:white;font-size:18px}
-.skill-timers{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;gap:4px;padding-bottom:8px;pointer-events:none}
+#skills .rk{bottom:auto;top:2px;left:21px;right:auto;padding:1px 2px;color:#ccdbd2;font-size:8px}
+#skills .el{z-index:2;text-shadow:0 0 3px #000}
+#skills .cdn{display:flex;align-items:center;justify-content:center;padding-bottom:12px;z-index:1;color:#fff;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+#skills .cdn:empty{display:none}
+#skills .sk:not(.ult) .cdn:not(:empty)::after{content:'s';font-size:.62em}
+.skill-timers{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;gap:4px;padding-bottom:12px;pointer-events:none}
 #skills .skill-timers .cdn{position:static;padding-bottom:0}
-.skill-timers .cdn:empty{display:none}
 .buff-time{padding:0 3px;border:1px solid #d9ad5b;border-radius:999px;background:#32230c;color:#ffe196;font-size:11px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
 @media(max-width:760px),(max-height:520px){
   .gold-sultan-abilities #sk2 .nm{padding-inline:0;font-size:9px;letter-spacing:-.025em;white-space:nowrap}
 }
-#skills .linked{border-color:#8dcab5}
-#skills .ready,#skills .empowered{border-color:#ffe196;box-shadow:0 0 7px #f6c96599}
-#skills .auto{width:54px;color:#d3dfd9;font-size:10px;letter-spacing:.06em}#skills .auto.ready{color:#f4d994}
+#skills .sk.cooling .skill-art{filter:brightness(.58) saturate(.7)}
+#skills .sk.ready{border-color:#ffe196;box-shadow:0 0 6px #f6c96580}
+#skills .sk.ready::before{content:'';position:absolute;z-index:2;top:0;left:42%;right:42%;height:3px;background:#ffe196}
+#skills .sk.linked .key::after{content:'';display:inline-block;width:3px;height:3px;margin-left:3px;vertical-align:middle;background:#8dcab5}
+#skills .skill-empower{position:absolute;z-index:3;top:2px;right:2px;padding:0 3px;border:1px solid #f4e8ff;
+  border-radius:2px;background:#322250;color:#f4e8ff;font:700 10px/1.25 var(--ui)}
+#skills .sk.empowered .el{visibility:hidden}
+#skills .auto{width:54px;color:#c0cfc9;font-size:9px;letter-spacing:.035em}
+@media(forced-colors:active){
+  #skills .sk.ready{border:2px solid Highlight}
+  #skills .skill-empower{border-color:ButtonText}
+}
 #questPrompts{top:calc(var(--hud-top) + 185px)}
 @media(max-width:760px){
-  :root{--hud-top:calc(env(safe-area-inset-top) + 26px)}
+  :root{--hud-top:calc(env(safe-area-inset-top) + 14px)}
   #playerStatus{top:var(--hud-top);bottom:auto;left:max(8px,env(safe-area-inset-left));width:min(58vw,238px);padding:7px;grid-template-columns:34px minmax(0,1fr);gap:4px 7px}
   .hud-avatar{width:34px;height:34px}#hudHero{font-size:13px}#playerStatus #signatureHint{display:none}
   #playerStatus #signature{padding-top:4px}#playerStatus .signature-label{font-size:9px}#playerStatus .health-track{margin:4px 0 2px}
@@ -108,7 +119,7 @@
   #skills .sk,#skills .auto{width:51px;height:54px}#skills .auto{font-size:9px}
   #skills .nm{font-size:9px}#skills .rk{display:none}
   #bossbar{top:calc(var(--hud-top) + 102px);width:min(54vw,260px);left:8px;transform:none}
-  #questPrompts{top:calc(var(--hud-top) + 120px)}#raidGuide{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px)}
+  #questPrompts{top:calc(var(--hud-top) + 120px)}
 }
 @media(max-height:520px) and (min-width:521px){
   #playerStatus{top:var(--hud-top);bottom:auto;width:212px;left:8px}
@@ -116,7 +127,7 @@
   #skills{display:flex;left:50%;right:auto;transform:translateX(-50%);bottom:6px}
   #skills .sk{width:52px;height:50px}#skills .auto{width:48px}
   #bossbar{top:calc(var(--hud-top) + 62px);right:max(8px,env(safe-area-inset-right));left:auto;transform:none;width:min(250px,32vw)}
-  #raidGuide{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px)}#questPrompts{top:auto;bottom:65px;max-height:125px}
+  #questPrompts{top:auto;bottom:65px;max-height:125px}
 }
 
 #worldMap [data-gangway]{stroke:#f1c882;stroke-width:160;stroke-dasharray:85 50}
@@ -132,7 +143,7 @@
 .practice-actions{display:flex;flex-wrap:wrap;gap:6px}
 .practice-actions label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding-inline:6px;cursor:pointer;font-size:13px}
 #practiceNoCooldown{inline-size:1.25em;aspect-ratio:1;margin:0;accent-color:#f1c882;cursor:pointer}
-.practicing :is(.run-clock,.run-xp,.run-tallies,#worldMap,#banner,#autobtn){display:none!important}
+.practicing :is(.run-clock,#xpbar,.run-tallies,#worldMap,#banner,#autobtn){display:none!important}
 @media(max-width:620px){#practiceGuide{left:8px;transform:none;width:calc(100vw - 76px);padding:7px 10px}#practiceTitle{font-size:16px}#practicePrompt{font-size:13px}}
 
 #encounterPrompt{border-left:3px solid #e9bf68}
@@ -164,7 +175,6 @@
 #gpsVerb{margin-top:2px;padding:3px 7px;border:1px solid #a58a51;border-radius:8px;background:#152b26f2;color:#ffe4a4;font-size:12px}
 #objectiveGps[data-rift] .gps-pointer{color:#d8b4ff;-webkit-text-stroke-color:#392553}
 #objectiveGps[data-rift] #gpsVerb{border-color:#b696fa;background:#221633f2;color:#eadcff}
-@media(prefers-reduced-motion:reduce){#raidGuide{animation:none}}
 #objectiveGps[data-arrived] .gps-pointer{font-size:0;transform:none}
 #objectiveGps[data-arrived] .gps-pointer::after{content:'◆';font-size:16px}
 
@@ -193,10 +203,7 @@
 #encounterPrompt,.landmark-prompt{padding:11px 13px;color:#efe9d7;font-size:13px;line-height:1.4}
 .quest-heading{display:flex;align-items:center;gap:10px;padding-bottom:7px;border-bottom:1px solid #ebcd872f}
 #eventArt{flex:none;width:43px;height:43px;background-image:url('assets/malaysia-quest-props.webp');background-size:400% 300%;background-repeat:no-repeat;filter:drop-shadow(0 2px 2px #071811)}
-#eventState{display:block;font:700 9px/1.4 var(--ui);letter-spacing:.13em;text-transform:uppercase;color:#d7bf86}
 #eventName,.landmark-prompt>strong{display:block;font:600 18px/1.15 var(--serif);color:#ffedbd}
-.quest-offer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#eventReward{font:600 11px/1.3 var(--ui);color:#ddd0aa}
 #questPrompts button{font:700 13px var(--ui);padding:6px 13px;border-radius:3px;border:1px solid #f2d893;background:linear-gradient(#eed298,#c9a366);color:#26261d;cursor:pointer}
 #questPrompts button:hover:enabled{background:#ffe4a8}
 #questPrompts button:disabled{cursor:default;opacity:.65}

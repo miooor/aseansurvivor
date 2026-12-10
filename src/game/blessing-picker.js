@@ -40,17 +40,23 @@ const specialMetrics = {
   dani:{2:['Duration',(r,g)=>goldDustDuration(r,g.evo[2]),' s']}
 };
 
-export function skillChanges(game, slot) {
+const COMPACT_METRIC = {'Trail duration':'Trail','Base guards':'Guards','Strike interval':'Interval','Targets per bolt':'Pierce',Cooldown:'CD',Healing:'Heal'};
+
+export function skillRankOffer(game, slot) {
   const hero = game.hero, skill = hero.skills[slot];
   const rank = equipmentCastRank(game,slot,game.ranks[slot]);
-  const changes = [];
-  function add(label, value, unit='', digits=3) {
+  const metrics = [];
+  let summary = '';
+  function add(label, value, unit='', digits=3, compactLabel=COMPACT_METRIC[label]??label) {
     const before = Number(value(rank).toFixed(digits)), after = Number(value(rank+1).toFixed(digits));
-    if (before !== after) changes.push(label+' '+before+' → '+after+unit);
+    if (before === after) return;
+    metrics.push(label+' '+before+' → '+after+unit);
+    const delta = Number(Math.abs(after-before).toFixed(digits));
+    summary||=compactLabel+' '+(after>before?'+':'−')+delta+(unit===' HP/s'?unit:unit.trim());
   }
   if(slot===0){
     const upgrade=basicUpgrade(hero.id,rank+1);
-    if(upgrade)changes.push(upgrade);
+    if(upgrade)metrics.push(upgrade);
     const label=hero.id==='ustaz'?'Bolts':hero.id==='lan'?'Puppets':hero.id==='nadi'?'Targets':'Projectiles';
     add(label,r=>basicProjectileCount(hero.id,r,game.evo[0]));
   }
@@ -62,12 +68,16 @@ export function skillChanges(game, slot) {
   if (hero.id === 'ustaz' && slot === 0) add('Targets per bolt',r=>dawnPierce(r)+Number(r>=2));
   const baseDamage = skill.techniqueDamage ? game.technique[skill.techniqueDamage] : skill.baseDamage;
   if (baseDamage) {
-    add(skill.damageLabel || 'Base damage', r => baseDamage * rankDamage(r));
+    add(skill.damageLabel || 'Base damage', r => baseDamage * rankDamage(r), '', 3, 'Dmg');
   } else if (slot === 0) {
-    add('Base hit', r => basicHitDamage(hero,r,game.evo[slot]));
+    add('Base hit', r => basicHitDamage(hero,r,game.evo[slot]), '', 3, 'Hit');
   } else if (hero.id === 'sari' && slot === 3) {
-    add('Base counter', r => palmCounter(r,game.technique));
+    add('Base counter', r => palmCounter(r,game.technique), '', 3, 'Counter');
   }
   if (!skill.ult) add('Cooldown', r => castCooldown(skill,r,game.st.cd), ' s', 2);
-  return changes;
+  return {metrics,summary:summary||'Rank +1'};
+}
+
+export function skillChanges(game,slot){
+  return skillRankOffer(game,slot).metrics;
 }

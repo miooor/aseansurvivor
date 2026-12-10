@@ -15,6 +15,9 @@ const vertex=`
   varying vec2 atlasUV;
   varying vec4 crop, tint;
   varying float fill, airborne;
+  #ifdef SURVIVOR_OUTLINE
+    varying float outlined;
+  #endif
   float elevation(vec2 point){
     vec2 grid=(vec2(point.x,point.y/${GROUND_DEPTH})+${HALF.toFixed(1)})/${ELEVATION_SPACING.toFixed(1)};
     if(any(lessThan(grid,vec2(0.)))||any(greaterThanEqual(grid,vec2(${ELEVATION_STRIDE-1}.))))return 0.;
@@ -59,8 +62,11 @@ const vertex=`
       cropUV.y=.5+(cropUV.y-.5)*mix(1.,.55,lane);
     #endif
     atlasUV=frameRect.xy+cropUV*frameRect.zw;crop=frameRect;tint=ink;fill=style.y;airborne=pose.z;
+    #ifdef SURVIVOR_OUTLINE
+      outlined=step(2.,pose.w);
+    #endif
     #ifdef SILHOUETTE
-      tint.a*=pose.w;
+      tint.a*=mod(pose.w,2.);
     #endif
   }`;
 const fragment=`
@@ -70,8 +76,26 @@ const fragment=`
   varying vec4 crop,tint;
   varying float fill,airborne;
   vec2 clipped(vec2 p){return clamp(p,crop.xy+.5*texel,crop.xy+crop.zw-.5*texel);}
+  #ifdef SURVIVOR_OUTLINE
+    varying float outlined;
+    float nearbyAlpha(vec2 d){
+      return max(max(texture2D(atlas,clipped(atlasUV+vec2(d.x,0.))).a,
+                     texture2D(atlas,clipped(atlasUV-vec2(d.x,0.))).a),
+                 max(texture2D(atlas,clipped(atlasUV+vec2(0.,d.y))).a,
+                     texture2D(atlas,clipped(atlasUV-vec2(0.,d.y))).a));
+    }
+  #endif
   void main(){
-    #ifdef SILHOUETTE
+    #if defined(SURVIVOR_OUTLINE)
+      if(outlined<.5)discard;
+      vec2 screenTexel=max(texel,fwidth(atlasUV));
+      float sourceAlpha=texture2D(atlas,clipped(atlasUV)).a;
+      if(sourceAlpha>.85)discard;
+      float inner=nearbyAlpha(1.6*screenTexel);
+      float outer=max(inner,nearbyAlpha(3.*screenTexel));
+      gl_FragColor=vec4(mix(vec3(.025,.017,.018),vec3(1.,.88,.62),smoothstep(.08,.62,inner)),
+        outer*(1.-sourceAlpha)*tint.a);
+    #elif defined(SILHOUETTE)
       vec2 d=texel*(1.25+min(airborne*.055,4.));
       float mask=.4*texture2D(atlas,clipped(atlasUV)).a;
       mask+=.15*(texture2D(atlas,clipped(atlasUV+d)).a+texture2D(atlas,clipped(atlasUV-d)).a+
@@ -143,6 +167,8 @@ class ActorSheet{
   readonly geometry=new THREE.InstancedBufferGeometry();
   readonly body:THREE.Mesh;
   readonly shadow:THREE.Mesh;
+  readonly outline:THREE.Mesh;
+  private hasOutline=false;
   private capacity=16;
   private colour=new THREE.Color();
   constructor(private atlas:THREE.Texture<HTMLImageElement|HTMLCanvasElement>,light:THREE.Vector3,
@@ -158,7 +184,12 @@ class ActorSheet{
       transparent:true,depthWrite:!shadow&&!effect,side:THREE.DoubleSide,forceSinglePass:true
     });
     this.body=new THREE.Mesh(this.geometry,material(false));this.shadow=new THREE.Mesh(this.geometry,material(true));
-    this.body.frustumCulled=this.shadow.frustumCulled=false;
+    const outlineMaterial=material(false);
+    outlineMaterial.defines={SURVIVOR_OUTLINE:1};
+    outlineMaterial.depthTest=outlineMaterial.depthWrite=false;
+    this.outline=new THREE.Mesh(this.geometry,outlineMaterial);
+    this.outline.name='survivor-outline';this.outline.renderOrder=22;this.outline.visible=false;
+    this.body.frustumCulled=this.shadow.frustumCulled=this.outline.frustumCulled=false;
     this.shadow.renderOrder=3;this.body.renderOrder=effectKey==='lia-smoke'?19:effect?21:20;
   }
   private allocate(){
@@ -168,11 +199,14 @@ class ActorSheet{
       this.geometry.setAttribute(name,new THREE.InstancedBufferAttribute(buffer,size).setUsage(THREE.DynamicDrawUsage));
     }
   }
-  add(image:Actor,footY:number,casts:boolean){
+  begin(){this.geometry.instanceCount=0;this.hasOutline=false}
+  add(image:Actor,footY:number,casts:boolean,outlined:boolean){
     const i=this.geometry.instanceCount++;
     if(i===this.capacity){this.capacity*=2;this.geometry.dispose();this.allocate()}
     const f=image.frame,w=this.atlas.image.width,h=this.atlas.image.height;
-    this.geometry.getAttribute('pose').setXYZW(i,image.x,footY,footY-image.y,casts?1:0);
+    this.hasOutline||=outlined;
+    // Pack the outline flag beside the shadow flag in the existing instance attribute.
+    this.geometry.getAttribute('pose').setXYZW(i,image.x,footY,footY-image.y,Number(casts)+2*Number(outlined));
     this.geometry.getAttribute('dimensions').setXYZW(i,image.width,image.height,image.originX??.5,image.originY);
     this.geometry.getAttribute('frameRect').setXYZW(i,f.x/w,1-(f.y+f.height)/h,f.width/w,f.height/h);
     this.colour.setHex(image.tint);
@@ -182,6 +216,7 @@ class ActorSheet{
   finish(){
     const count=this.geometry.instanceCount;
     this.body.visible=count>0;this.shadow.visible=!this.effect&&count>0;
+    this.outline.visible=this.hasOutline;
     if(!count)return;
     for(const attr of Object.values(this.geometry.attributes)){
       if(attr instanceof THREE.InstancedBufferAttribute){
@@ -190,8 +225,9 @@ class ActorSheet{
     }
   }
   dispose(){
-    this.geometry.dispose();(this.body.material as THREE.Material).dispose();
-    (this.shadow.material as THREE.Material).dispose();this.atlas.dispose();
+    this.geometry.dispose();
+    for(const pass of [this.body,this.shadow,this.outline])(pass.material as THREE.Material).dispose();
+    this.atlas.dispose();
   }
 }
 
@@ -200,8 +236,8 @@ export class AtlasActors{
   readonly heightMap:THREE.IUniform<THREE.DataTexture|null>={value:null};
   private sheets=new Map<string,ActorSheet>();
   constructor(private light:THREE.Vector3){}
-  begin(){for(const sheet of this.sheets.values())sheet.geometry.instanceCount=0}
-  add(image:Actor,footY:number,casts:boolean){
+  begin(){for(const sheet of this.sheets.values())sheet.begin()}
+  add(image:Actor,footY:number,casts:boolean,outlined=false){
     if(image.alpha<=0)return;
     const key=image.key;
     let sheet=this.sheets.get(key);
@@ -210,16 +246,16 @@ export class AtlasActors{
       texture.colorSpace=THREE.SRGBColorSpace;texture.minFilter=THREE.LinearFilter;
       texture.generateMipmaps=false;texture.needsUpdate=true;
       sheet=new ActorSheet(texture,this.light,this.heightMap,key.startsWith('hero-effects-')||key==='lia-smoke',key);
-      sheet.body.name=key;sheet.geometry.instanceCount=0;
-      this.sheets.set(key,sheet);this.group.add(sheet.shadow,sheet.body);
+      sheet.body.name=key;sheet.begin();
+      this.sheets.set(key,sheet);this.group.add(sheet.shadow,sheet.body,sheet.outline);
     }
-    sheet.add(image,footY,casts);
+    sheet.add(image,footY,casts,outlined);
   }
   finish(){for(const sheet of this.sheets.values())sheet.finish()}
   release(key:string){
     const sheet=this.sheets.get(key);
     if(!sheet)return;
-    this.group.remove(sheet.body,sheet.shadow);sheet.dispose();this.sheets.delete(key);
+    this.group.remove(sheet.body,sheet.shadow,sheet.outline);sheet.dispose();this.sheets.delete(key);
   }
   destroy(){for(const sheet of this.sheets.values())sheet.dispose();this.sheets.clear();this.group.clear()}
 }

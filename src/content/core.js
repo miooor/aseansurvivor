@@ -51,60 +51,60 @@ export const HEROES={
 };
 
 export const PASSIVES=[
-  {id:'teh',name:'Teh Tarik',desc:'+10% move speed.',apply:s=>s.spd+=.1},
-  {id:'sambal',name:'Sambal',desc:'+12% damage.',apply:s=>s.dmg+=.12},
-  {id:'kopi',name:'Kopi O',desc:'8% shorter cooldowns.',apply:s=>s.cd*=.92},
-  {id:'nasi',name:'Nasi Lemak',desc:'+25 max HP and heal 25.',apply:(s,G)=>{G.p.maxHp+=25;G.p.hp=Math.min(G.p.maxHp,G.p.hp+25)}},
-  {id:'kemboja',name:'Bunga Kemboja',desc:'+35% pickup range.',apply:s=>s.pickup*=1.35},
-  {id:'pelita',name:'Pelita',desc:'+6% critical chance. A crit pins the Pontianak.',apply:s=>s.crit+=.06},
-  {id:'guli',name:'Guli',desc:'Drop marbles that distract toyols from your embers.',apply:s=>s.guli+=1},
+  {id:'teh',name:'Teh Tarik',summary:'Move +10%',desc:'+10% move speed.',apply:s=>s.spd+=.1},
+  {id:'sambal',name:'Sambal',summary:'Damage +12%',desc:'+12% damage.',apply:s=>s.dmg+=.12},
+  {id:'kopi',name:'Kopi O',summary:'Cooldown −8%',desc:'8% shorter cooldowns.',apply:s=>s.cd*=.92},
+  {id:'nasi',name:'Nasi Lemak',summary:'Max HP +25',desc:'+25 max HP and heal 25.',apply:(s,G)=>{G.p.maxHp+=25;G.p.hp=Math.min(G.p.maxHp,G.p.hp+25)}},
+  {id:'kemboja',name:'Bunga Kemboja',summary:'Pickup +35%',desc:'+35% pickup range.',apply:s=>s.pickup*=1.35},
+  {id:'pelita',name:'Pelita',summary:'Crit +6 pts',desc:'+6% critical chance. A crit pins the Pontianak.',apply:s=>s.crit+=.06},
+  {id:'guli',name:'Guli',summary:'Distract toyol',desc:'Drop marbles that distract toyols from your embers.',apply:s=>s.guli+=1},
 ];
 
 export const EVOS={
   ustaz:[
-    {i:0,item:'pelita',name:'Nur Purnama',d:'Every third cast also bursts bolts in 8 directions.'},
-    {i:1,item:'kopi',name:'Fajar Penuh',d:'Cahaya Fajar lights a full circle around you.'},
-    {i:2,item:'nasi',name:'Sheltering Orbit',d:'Bead hits slow ghosts for 1 second.'}
+    {i:0,item:'pelita',name:'Nur Purnama',summary:'8-way burst',d:'Every third cast also bursts bolts in 8 directions.'},
+    {i:1,item:'kopi',name:'Fajar Penuh',summary:'Full circle',d:'Cahaya Fajar lights a full circle around you.'},
+    {i:2,item:'nasi',name:'Sheltering Orbit',summary:'Slow on hit',d:'Bead hits slow ghosts for 1 second.'}
   ],
   rempit:[
-    {i:0,item:'sambal',name:'Spanar Berapi',d:'Spanners burn ghosts and bounce 2 more times.'},
-    {i:1,item:'teh',name:'Wheelie Kilat',d:'Longer dash that always leaves a fire trail.'},
-    {i:2,item:'sambal',name:'Banked Cinders',d:'Exhaust patches grow 50% wider and burn for 1 extra second.'}
+    {i:0,item:'sambal',name:'Spanar Berapi',summary:'2 more bounces',d:'Spanners burn ghosts and bounce 2 more times.'},
+    {i:1,item:'teh',name:'Wheelie Kilat',summary:'Always trails fire',d:'Longer dash that always leaves a fire trail.'},
+    {i:2,item:'sambal',name:'Banked Cinders',summary:'Patches +50%',d:'Exhaust patches grow 50% wider and burn for 1 extra second.'}
   ],
   nok:[
-    {i:0,item:'sambal',name:'Mae Mai Khao',d:'Every third strike is a knee: triple damage and a short stun.'},
-    {i:1,item:'teh',name:'Ember Flying Knee Phayu',d:'Ember Flying Knee also sends a storm wave far down the line.'},
-    {i:2,item:'kopi',name:'Return to Guard',d:'Landing Turning Elbow cuts 2 seconds from Ember Flying Knee’s cooldown, once per sweep.'}
+    {i:0,item:'sambal',name:'Mae Mai Khao',summary:'3rd hit: knee',d:'Every third strike is a knee: triple damage and a short stun.'},
+    {i:1,item:'teh',name:'Ember Flying Knee Phayu',summary:'Adds storm wave',d:'Ember Flying Knee also sends a storm wave far down the line.'},
+    {i:2,item:'kopi',name:'Return to Guard',summary:'Knee CD −2s',d:'Landing Turning Elbow cuts 2 seconds from Ember Flying Knee’s cooldown, once per sweep.'}
   ],
   lan:[
-    {i:0,item:'kemboja',name:'Phoenix Puppet',d:'The puppet bursts in a spin where it turns around.'},
-    {i:1,item:'kopi',name:'Golden Dragon',d:'The dragon turns around and charges back for a second pass.'},
-    {i:2,item:'pelita',name:'River Chorus',d:'Guard strikes soak their target for 1.5 seconds, setting up the next ripple.'}
+    {i:0,item:'kemboja',name:'Phoenix Puppet',summary:'Spin on return',d:'The puppet bursts in a spin where it turns around.'},
+    {i:1,item:'kopi',name:'Golden Dragon',summary:'Second pass',d:'The dragon turns around and charges back for a second pass.'},
+    {i:2,item:'pelita',name:'River Chorus',summary:'Soak 1.5s',d:'Guard strikes soak their target for 1.5 seconds, setting up the next ripple.'}
   ],
   sari:[
-    {i:0,item:'pelita',name:'Kris Pusaka',d:'Throw one extra heirloom kris in each volley.'},
-    {i:2,item:'teh',name:'Raungan Harimau',d:'Afterimage blasts are 40% bigger and make ghosts flee.'},
-    {i:1,item:'sambal',name:'Echo Crescent',d:'Tiger Afterstep echoes detonated by the kick deal 50% more blast damage.'}
+    {i:0,item:'pelita',name:'Kris Pusaka',summary:'Kris +1',d:'Throw one extra heirloom kris in each volley.'},
+    {i:2,item:'teh',name:'Raungan Harimau',summary:'Blast size +40%',d:'Afterimage blasts are 40% bigger and make ghosts flee.'},
+    {i:1,item:'sambal',name:'Echo Crescent',summary:'Blast dmg +50%',d:'Tiger Afterstep echoes detonated by the kick deal 50% more blast damage.'}
   ],
   asha:[
-    {i:1,item:'kopi',name:'Queue Jumper',d:'Q immediately charges the closest uncharged chope it lands.'}
+    {i:1,item:'kopi',name:'Queue Jumper',summary:'Charge a chope',d:'Q immediately charges the closest uncharged chope it lands.'}
   ],
   mira:[
-    {i:2,item:'kemboja',name:'One More Bowl',d:'Serving at least one portion widens Pagpag Salo-Salo from 110 to 190 units.'}
+    {i:2,item:'kemboja',name:'One More Bowl',summary:'Reach 110→190',d:'Serving at least one portion widens Pagpag Salo-Salo from 110 to 190 units.'}
   ],
   dani:[
-    {i:2,item:'pelita',name:'Lasting Gold',d:'Gold Dust lasts 2 seconds longer.'}
+    {i:2,item:'pelita',name:'Lasting Gold',summary:'Duration +2s',d:'Gold Dust lasts 2 seconds longer.'}
   ],
   vanna:[
-    {i:3,item:'guli',name:'Long Thread',d:'Foldstep’s familiar strikes 50% farther.'}
+    {i:3,item:'guli',name:'Long Thread',summary:'Reach +50%',d:'Foldstep’s familiar strikes 50% farther.'}
   ],
   keo:[
-    {i:2,item:'sambal',name:'Five-Reed Chord',d:'A timed Triple Overtone adds two outer bolts with the same timing bonus.'}
+    {i:2,item:'sambal',name:'Five-Reed Chord',summary:'Timed bolts +2',d:'A timed Triple Overtone adds two outer bolts with the same timing bonus.'}
   ],
   nadi:[
-    {i:3,item:'kopi',name:'Unbroken Stillness',d:'Still Palm lasts 3 seconds or until it counters the first hit.'}
+    {i:3,item:'kopi',name:'Unbroken Stillness',summary:'Guard lasts 3s',d:'Still Palm lasts 3 seconds or until it counters the first hit.'}
   ],
   lia:[
-    {i:2,item:'teh',name:'Long Shadow',d:'Shadowstep reaches 280 units instead of 210.'}
+    {i:2,item:'teh',name:'Long Shadow',summary:'Reach 210→280',d:'Shadowstep reaches 280 units instead of 210.'}
   ],
 };

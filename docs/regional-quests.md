@@ -1,6 +1,6 @@
 # Regional quests
 
-Approach a local civilian and choose **Start encounter** in the encounter prompt. Gold marks the civilian. The green ground marker names the current action and destination. During a fight it follows the targeted ghost. Active quests take priority on the minimap. The map’s destination picker also lets you route to a discovered quest before starting it.
+Walk into the quest area to start. Civilians near a stage’s arrival point wait a short walk from spawn. The quest tracker appears when an objective activates. Gold marks the civilian. The green ground marker names the current action and destination. During a fight it follows the targeted ghost. Active quests take priority on the minimap. The map’s destination picker also lets you route to a discovered quest before starting it.
 
 | Stage | Where to start | What to do | Reward |
 | --- | --- | --- | --- |
@@ -15,13 +15,13 @@ Approach a local civilian and choose **Start encounter** in the encounter prompt
 | Terengganu | Boatbuilder at Duyong Boat Yard | Collect the roller at Cengal Working Shed, clear Duyong Outer Slipway and launch the boat. | Cengal Mallet, weapon |
 | Kelantan | Kite maker at Pasar Wau | Rig the wau at Wau Workshop and launch it using the reel at Padang Layang Lookout. | Wau Line Spool, relic |
 
-Stay within 290 world units of a travelling companion. If you get ahead, **Regroup** points back to them. Return and they resume walking. At a handoff, use the encounter’s action button. The winch and wau reel have their own controls.
+Stay within 290 world units of a travelling companion. If you get ahead, **Regroup** points back to them. Return and they resume walking. Walk to a handoff marker to collect or deliver the item. Regional fight markers spawn an elite Guardian with regular enemies on arrival. The winch and wau reel start automatically when you approach them during their quest steps.
 
-Completing a regional quest offers its named item alongside two ordinary items from the same slot. Choose one or skip. Quest progress and equipment last for the current run. Johor also offers Lantern Ward and Thorn Hunt.
+Completing a regional quest offers its named item alongside two ordinary items from the same slot. Choose one or skip. Quest progress and equipment last for the current run. Johor also offers Lantern Ward, Thorn Hunt and Haunted Lantern. Entering the Spirit Rift suspends the current quest until you return.
 
 ## Browser acceptance
 
-Open the Docker development server at `/tests/regional-quests.html` and select **Run quest checks**. The harness starts a real campaign in every stage, stages player positions, and removes quest enemies through the runtime kill method. Escort movement, regrouping, quest transitions, winch operation, wau flight and reward selection use the live simulation and HTML controls.
+Open the Docker development server at `/tests/regional-quests.html` and select **Run quest checks**. The harness starts a real campaign in every stage, stages player positions, and removes quest enemies through the runtime kill method. Escort movement, regrouping, quest transitions, winch operation, wau flight and reward selection use the live simulation. The harness uses HTML controls for map routing and reward selection.
 
 [Cross-stage progression report](evidence/regional-quests/progression.json)
 
@@ -31,7 +31,5 @@ Open the Docker development server at `/tests/regional-quests.html` and select *
 | The fisher crosses the lowered gangway | [Chew Jetty escort](screenshots/penang-fisher-escort.webp) |
 | The illustrated seedling bundle marks the planting site | [Nipah Canopy Walk](screenshots/pahang-planting-destination.webp) |
 | The hawker gives directions at Medan Selera | [Hawker Delivery at 390 CSS pixels](screenshots/kl-hawker-mobile.webp) |
-
-At 390 × 844 CSS pixels, Enter starts the encounter from its focused button and a tap completes the delivery handoff. The encounter tracker and the winch or reel share a scrollable column so both controls remain reachable. The browser check also exercised a reduced-motion escort and a tap on the winch.
 
 The 20 November 2026 Chromium run passed all 115 quest checks, 479 stage-world checks, 163 rescue checks, 208 ward checks, 223 hunt checks, 12 combined equipment checks and 834 UI smoke checks. Docker lint, typecheck and production build passed. [UI smoke report](evidence/regional-quests/ui-smoke.json)

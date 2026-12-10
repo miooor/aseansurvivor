@@ -23,15 +23,15 @@ function run(stage,practice=false){
     g.enemies.push(enemy);
     return enemy;
   }};
-  const encounters=installEncounters(api,{grant:(id,slot)=>rewards.push([id,slot]),sync(){}});
   const jetty=installJettyGangway(api);
-  installWauLookout(api);
+  const wau=installWauLookout(api);
+  const encounters=installEncounters(api,{grant:(id,slot)=>rewards.push([id,slot]),sync(){}},{jetty,wau});
   HOOKS.newGame.forEach(fn=>fn(g));
   const event=g.encounters.rescue||Object.values(g.encounters)[0];
   const at=point=>Object.assign(g.p,{x:point.x,y:point.y});
-  const tick=()=>{g.t+=.05;g.clock+=.05;HOOKS.update.forEach(fn=>fn(.05));encounters.sync();jetty.sync();};
-  function start(){at(event);encounters.sync();$('eventStart').onclick();}
-  return {g,event,at,tick,start,rewards,$,interact:()=>$('eventInteract').onclick(),abandon:encounters.abandon,
+  const tick=()=>{if(!g.paused){g.t+=.05;g.clock+=.05;}HOOKS.update.forEach(fn=>fn(g.paused?0:.05));encounters.sync();jetty.sync();};
+  function start(){at(event);tick();}
+  return {g,event,at,tick,start,rewards,$,abandon:encounters.abandon,
     cleanup:()=>HOOKS.cleanup.forEach(fn=>fn())};
 }
 
@@ -40,11 +40,10 @@ test('a stage without authored activities has no destinations',()=>{
 });
 
 test('Johor rescue, regroup, one ambush and joint arrival',()=>{
-  const {g,event,at,start,tick,interact,rewards}=run('johor');
-  start();interact();assert.equal(event.companion,undefined);
+  const {g,event,at,start,tick,rewards}=run('johor');
+  start();assert.equal(event.companion,undefined);
   assert.equal(g.enemies.length,6);
   g.enemies.forEach(e=>e.dead=true);tick();
-  assert.equal(event.guidance,undefined);interact();
   const companion=event.companion;
   at({x:1350,y:900});tick();assert.equal(event.guidance.verb,'Regroup');
   assert.equal(companion.moving,false);assert.deepEqual(rewards,[]);
@@ -57,14 +56,15 @@ test('Johor rescue, regroup, one ambush and joint arrival',()=>{
   }
   assert.ok(Math.hypot(companion.x-1350,companion.y-900)<28);
   assert.equal(waves,1);assert.deepEqual(rewards,[['rescue','weapon']]);
-  tick();interact();assert.equal(rewards.length,1);assert.equal(event.guidance,undefined);
+  tick();assert.equal(rewards.length,1);assert.equal(event.guidance,undefined);
 });
 
 for(const stage of ['melaka','kl','selangor','perak','penang','kedah','pahang','terengganu','kelantan']){
   for(const initiallyOpen of stage==='penang'?[false,true]:[false]){
     test(stage+' completes its landmark route'+(initiallyOpen?' with gangway already open':''),()=>{
-      const {event,g,start,tick,at,interact,rewards,$}=run(stage);
+      const {event,g,start,tick,at,rewards}=run(stage);
       if(initiallyOpen)g.world.lowerGangway();
+      tick();assert.equal(event.status,'available');
       start();
       const labels=new Set(),companion=event.companion;
       let neededWinch=false,crossedGangway=false;
@@ -79,10 +79,9 @@ for(const stage of ['melaka','kl','selangor','perak','penang','kedah','pahang','
             assert.ok(gate.open);crossedGangway=true;
           }
         }else at(target);
-        if(target.verb==='Lower'){neededWinch=true;$('jettyStart').onclick();}
-        if(target.verb==='Raise')$('wauStart').onclick();
+        if(target.verb==='Lower')neededWinch=true;
         if(target.verb==='Defeat')g.enemies.forEach(e=>e.dead=true);
-        interact();tick();
+        tick();
       }
       assert.ok(labels.size>=2);assert.equal(rewards.length,1);assert.equal(event.status,'completed');
       assert.equal(event.companion,undefined);
@@ -99,15 +98,15 @@ test('practice, abandonment and cleanup discard quest state',()=>{
   }
 });
 
-test('delivery requires each handoff in order and within reach',()=>{
-  const {event,at,g,start,interact,rewards}=run('kl');
+test('delivery advances automatically in order and only while in reach',()=>{
+  const {event,at,g,start,tick,rewards}=run('kl');
   start();const first={...event.guidance};
-  interact();assert.deepEqual(event.guidance,first);
-  at(first);g.paused=true;interact();assert.deepEqual(event.guidance,first);
-  g.paused=false;interact();
+  tick();assert.deepEqual(event.guidance,first);
+  at(first);g.paused=true;tick();assert.deepEqual(event.guidance,first);
+  g.paused=false;tick();
   assert.equal(event.guidance.label,'Monorail Depot');assert.deepEqual(rewards,[]);
-  interact();assert.deepEqual(rewards,[]);
-  at(event.guidance);interact();interact();assert.deepEqual(rewards,[['hawkerDelivery','charm']]);
+  tick();assert.deepEqual(rewards,[]);
+  at(event.guidance);tick();tick();assert.deepEqual(rewards,[['hawkerDelivery','charm']]);
 });
 
 test('a regional offer includes its local reward and two ordinary choices',()=>{

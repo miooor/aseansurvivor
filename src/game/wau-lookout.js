@@ -11,13 +11,14 @@ export function installWauLookout(api){
   const inReach=(g,lookout)=>Math.hypot(g.p.x-lookout.station.x,g.p.y-lookout.station.y)<=lookout.radius;
   const blocked=g=>g.paused||g.choosing||g.lootModal||g.over||g.won||g.raid;
 
-  button.onclick=()=>{
+  function begin(){
     const g=api.G,wind=g?.wauWind,lookout=g?.world.wauLookout;
     if(!wind||wind.phase!=='ready'||blocked(g)||!inReach(g,lookout))return;
     wind.startedAt=g.clock;
     wind.phase='raising';
     sync();
-  };
+  }
+  button.onclick=begin;
 
   function sync(){
     const g=api.G,wind=g?.wauWind,lookout=g?.world.wauLookout;
@@ -62,5 +63,5 @@ export function installWauLookout(api){
     }
   });
   api.HOOKS.cleanup.push(()=>{panel.hidden=true});
-  return {sync};
+  return {begin,sync};
 }

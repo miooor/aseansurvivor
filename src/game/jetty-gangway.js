@@ -10,12 +10,13 @@ export function installJettyGangway(api){
     if(message)api.banner(message,2);
   }
 
-  button.onclick=()=>{
+  function begin(){
     const g=api.G,work=g?.jettyWork,gate=g?.world.gangway;
     if(!gate||!work||gate.open||work.active||blocked(g)||!inReach(g,gate))return;
     work.active=true;work.startedAt=g.t;work.message='';
     sync();
-  };
+  }
+  button.onclick=begin;
 
   function sync(){
     const g=api.G,work=g?.jettyWork,gate=g?.world.gangway;
@@ -25,7 +26,7 @@ export function installJettyGangway(api){
       return;
     }
     const near=inReach(g,gate);
-    if(!near)interrupt(work,'Too far from the winch. Start again nearby.');
+    if(!near)interrupt(work,'Too far from the winch. Return to try again.');
     if(work.active&&!blocked(g)){
       work.elapsed=Math.min(gate.duration,g.t-work.startedAt);
       if(work.elapsed+1e-9>=gate.duration){
@@ -54,5 +55,5 @@ export function installJettyGangway(api){
     interrupt(api.G?.jettyWork,'');
     panel.hidden=true;
   });
-  return {sync};
+  return {begin,sync};
 }

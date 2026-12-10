@@ -12,6 +12,7 @@ export interface Enemy extends Point {
   flash: number; stun: number; burnT: number; boss?: boolean; dead?: boolean; slowT?: number; shockUntil?: number; weakUntil?: number; slamWind?: number; slamR?: number;
   emberRunner?:boolean; carry?:number;
   routeGuard?:boolean;
+  stationary?:boolean;
   nightEcho?:'gasp'|'fragment'|'revived'; nightSouls?:number;
   bossEscort?:'ward'|'escort'|'reinforcement'; wardEscort?:Enemy;
   scale?: number; p2?: boolean; elite?: string; vulnerable?: number; rush?:number; rx?:number; ry?:number;
@@ -29,7 +30,8 @@ export interface RaidState {
   orb: Point | null;
 }
 export interface Encounter extends Point {
-  id:string; name:string; slot:string; status:string; discovered:boolean; track?:number; hp?:number;
+  id:string; name:string; slot:string; status:string; discovered:boolean; hp?:number;
+  target?:Enemy;
   guidance?:Point & {verb:string;label:string};
   companion?:Point & {moving:boolean};
 }
@@ -51,6 +53,7 @@ export interface RunState {
   campaignRoute: keyof typeof import('../content/campaign-routes.js').CAMPAIGN_ROUTES;
   p: Point & {r: number; hp: number; maxHp: number; face: number[]; moving?: boolean; normalMove?: {dx:number;dy:number}|null; invuln: number; hurt: number; disruptedUntil?:number; nightStatus:Record<string,number|undefined>; super:number; exhaust:number; shield: number; vx: number; vy: number};
   t: number; clock: number; shake: number; paused: boolean; choosing: boolean; over: boolean;
+  blessingOpen: boolean;
   level: number; pending: number; kills: number; coins: number; ult: number;
   raid: {won?: boolean} | null; boss: Enemy | null; raidBoss?: Enemy | null;
   enemies: Enemy[];

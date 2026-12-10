@@ -61,7 +61,7 @@ run.onclick=()=>{
       rt.newGame('ustaz',index);
       const destinations=Object.values(rt.G.encounters);
       check(stage.name+' briefs every destination with its reward slot',
-        briefing.length===destinations.length&&destinations.length===(stage.id==='johor'?3:1)&&destinations.every(event=>
+        briefing.length===destinations.length&&destinations.length===(stage.id==='johor'?4:1)&&destinations.every(event=>
           briefing.some(row=>row.includes(event.name)&&row.includes(event.slot))));
       doc.getElementById('menu').hidden=true;
       const g=rt.G;
@@ -74,13 +74,6 @@ run.onclick=()=>{
       check(stage.name+' offers its own quest',!!e);
       const at=p=>Object.assign(g.p,{x:p.x,y:p.y});
       const targets=()=>g.enemies.filter(enemy=>enemy.encounter===id&&!enemy.dead);
-      const useStation=(panel,button)=>{
-        const quest=doc.getElementById('encounterPrompt').getBoundingClientRect();
-        const station=doc.getElementById(panel).getBoundingClientRect();
-        check(e.name+' keeps the station control clear of the quest panel',
-          station.height>0&&(quest.bottom<=station.top||station.bottom<=quest.top));
-        click(button);
-      };
       const clear=()=>{for(const enemy of targets())rt.kill(enemy);g.gems=[]};
       const sprite=point=>rt.scene.sprites.get(point);
       at(g.world.landmarks.find(site=>destinations.every(event=>Math.hypot(site.x-event.x,site.y-event.y)>800)));
@@ -88,24 +81,32 @@ run.onclick=()=>{
       for(const event of destinations){
         const marker='[data-event="'+event.id+'"]',option='option[value="event:'+event.id+'"]';
         check(event.name+' stays hidden before discovery',!doc.querySelector(marker)&&!doc.querySelector(option));
-        at(g.world.landmarks.find(site=>site.id===event.landmark));step();
+        const landmark=g.world.landmarks.find(site=>site.id===event.landmark);
+        const points=[landmark,...Array.from({length:16},(_,i)=>{
+          const angle=i*Math.PI/8;
+          return g.world.safePoint(event.x+220*Math.cos(angle),event.y+220*Math.sin(angle),24);
+        })];
+        const discovery=points.find(p=>Math.hypot(p.x-landmark.x,p.y-landmark.y)<375&&
+          destinations.every(other=>Math.hypot(p.x-other.x,p.y-other.y)>150));
+        if(!discovery)throw Error('No approach to '+event.name);
+        at(discovery);step();
         check(event.name+' reveals its slot on the discovered marker and picker',
           doc.querySelector(marker+' title')?.textContent.includes(event.slot)&&doc.querySelector(option)?.textContent.includes(event.slot));
         doc.querySelector(marker).dispatchEvent(new MouseEvent('click',{bubbles:true}));
         step();
         check(event.name+' previews the slot when selected',doc.getElementById('mapObjective').textContent.includes(event.slot));
-        at(event);step();
-        check(event.name+' previews the reward before activation',event.status==='available'&&
-          !doc.getElementById('encounterPrompt').hidden&&doc.getElementById('eventReward').textContent.includes(event.slot));
+        check(event.name+' stays available outside its activation radius',event.status==='available'&&
+          doc.getElementById('encounterPrompt').hidden);
       }
       at(e);step();
-      check(e.name+' presents a civilian and the correct quest prompt',sprite(e)?.key===(id==='rescue'?'traveller':'regional-workers')
-        &&Math.floor(Number(sprite(e).frame.name)/3)===(stage.id==='selangor'?0:Math.max(0,index-1))
+      const questActor=sprite(e.companion??e);
+      check(e.name+' starts on approach and displays the quest tracker',e.status==='active'&&questActor?.key===(id==='rescue'?'traveller':'regional-workers')
+        &&Math.floor(Number(questActor.frame.name)/3)===(stage.id==='selangor'?0:Math.max(0,index-1))
         &&!doc.getElementById('encounterPrompt').hidden&&doc.getElementById('eventName').textContent===e.name);
-      click('eventStart');
       if(id==='rescue'){
         check('Six captors guard the stationary traveller',targets().length===6&&!e.companion);
-        clear();step();click('eventInteract');
+        clear();step();
+        check('Approaching the rescued traveller starts the escort',!!e.companion);
       }
       const companion=e.companion;
       const seen=[];
@@ -127,22 +128,17 @@ run.onclick=()=>{
           at(companion);
         }else if(verb!=='Defeat')at(target);
         if(verb==='Defeat'){
-          if(!targets().length)throw Error('Combat target missing at '+label);
+          check('The fight at '+label+' spawns a guardian and mobs',
+            targets().length>1&&targets().some(enemy=>enemy.elite==='Guardian'));
           waves++;clear();
-        }else if(verb==='Lower'){
-          if(!g.world.gangway.open&&!g.jettyWork.active)useStation('jettyPrompt','jettyStart');
-        }else if(verb==='Raise'){
-          if(g.wauWind.phase==='ready'){step();useStation('wauPrompt','wauStart')}
-        }else if(!['Escort','Regroup','Clear','Secure','Recover'].includes(verb)){
-          step();
+        }else if(!['Escort','Regroup','Clear','Secure','Recover','Lower','Raise'].includes(verb)){
           check(text+' is labelled in the scene and on the map',
             rt.scene.terrain.labels.group.children.some(o=>o.name===text)&&doc.getElementById('mapObjective').textContent.includes(label));
           check(text+' displays the destination prop at the handoff',
-            sprite(e.guidance)?.key==='quest-props'&&sprite(e.guidance).x===e.guidance.x&&sprite(e.guidance).y===e.guidance.y);
-          check(text+' waits for the player action',e.status==='active'&&e.guidance.verb===verb);
-          click('eventInteract');
-          // Inspect the new objective before an update can turn an arrival into a fight.
-          if(e.status==='active')continue;
+            sprite(target)?.key==='quest-props'&&sprite(target).x===target.x&&sprite(target).y===target.y);
+          step();
+          check(text+' advances on arrival',e.status==='completed'||e.guidance.verb!==verb||e.guidance.label!==label);
+          continue;
         }
         step();
         if(companion?.moving){

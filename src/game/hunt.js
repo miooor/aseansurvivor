@@ -1,14 +1,15 @@
 export function installHunt(api,encounters){
   const {HOOKS}=api;
-  const tracks=[{x:-1650,y:1650},{x:-1300,y:1750}],clearing={x:-1100,y:1450};
-  function track(event){Object.assign(event,api.safePoint(tracks[event.track].x,tracks[event.track].y,40));}
   encounters.register('hunt',{
-    start(event){event.track=0;track(event);},
-    meter:event=>[event.track,3],
-    progress:event=>event.track<2?`Track ${event.track+1} of 2 · investigate the marked trail`:'Defeat Briarback · Thornbound Palm Stalker',
-    canInteract:event=>event.track<2,
-    interactLabel:'Investigate track',
-    interact(event){event.track++;if(event.track<2)track(event);else{Object.assign(event,api.safePoint(clearing.x,clearing.y,40));const enemy=encounters.spawn(event,'stalker',event.x,event.y,'Thornbound');enemy.name='Briarback';}},
+    start(event){
+      const enemy=encounters.spawn(event,'stalker',event.x+195,event.y+55,'Thornbound');
+      enemy.name='Briarback';
+      event.target=enemy;
+      encounters.spawn(event,'pocong',event.x-155,event.y+70);
+      encounters.spawn(event,'toyol',event.x+50,event.y-175);
+    },
+    meter:event=>[Math.max(0,event.target.hp),event.target.maxHp],
+    progress:()=>'Defeat Briarback. Dodge the thorn patches.',
     update(event){if(event.defeated)encounters.complete(event);}
   });
   HOOKS.kill.push((enemy,options)=>{

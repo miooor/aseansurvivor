@@ -1,19 +1,24 @@
 import type {Point} from '../game/runtime.js';
 import type {BattleMarks} from './BattleMarks';
 
-const DANGER=0xffac89,DANGER_FILL=0xe74449;
+const DANGER=0xffc49a,DANGER_EDGE=0x39161e,DANGER_FILL=0xe74449;
 const SLOW=0xbce4ff,SLOW_FILL=0x457fc9;
 export const EXPOSED_INK='#aaffdf';
+
+function strokeDanger(floor:BattleMarks,weight:number){
+  floor.lineStyle(8,DANGER_EDGE,Math.max(.72,weight)).strokePath();
+  floor.lineStyle(3.5,DANGER,weight).strokePath();
+}
 
 // Teeth point into the real hit area. The warm edge stays legible over
 // elemental effects whose fill colours can vary from one cast to the next.
 export function damageCircle(floor:BattleMarks,{x,y}:Point,r:number,inner=0,weight=1,tint=DANGER_FILL){
   if(r<=0)return;
-  floor.fillStyle(tint,.29*weight);
+  floor.fillStyle(tint,.19*weight);
   if(inner)floor.fillRing(x,y,r,inner);
   else floor.fillCircle(x,y,r);
-  floor.lineStyle(3.5,DANGER,weight).strokeCircle(x,y,r);
-  if(inner)floor.lineStyle(3,DANGER,weight).strokeCircle(x,y,inner);
+  strokeDanger(floor.beginPath().arc(x,y,r,0,Math.PI*2),weight);
+  if(inner)strokeDanger(floor.beginPath().arc(x,y,inner,0,Math.PI*2),weight);
   const tooth=Math.min(17,(r-inner)*.72,r*.43);
   const width=Math.min(.24,10/r);
   const count=r>=65?6:4;
@@ -28,10 +33,9 @@ export function damageCircle(floor:BattleMarks,{x,y}:Point,r:number,inner=0,weig
 }
 
 export function damagePolygon(floor:BattleMarks,points:Point[],weight=1,tint=DANGER_FILL){
-  floor.fillStyle(tint,.29*weight).fillPoints(points);
-  floor.lineStyle(3.5,DANGER,weight).beginPath();
+  floor.fillStyle(tint,.19*weight).fillPoints(points).beginPath();
   for(const {x,y} of points)floor.lineTo(x,y);
-  floor.closePath().strokePath();
+  strokeDanger(floor.closePath(),weight);
 
   const center=points.reduce((p,q)=>({x:p.x+q.x/points.length,y:p.y+q.y/points.length}),{x:0,y:0});
   floor.fillStyle(DANGER,weight);

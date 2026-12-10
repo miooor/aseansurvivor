@@ -251,7 +251,7 @@ for(let n=0;n<5;n++)rt.scene.update(0,50);
 check('Ground movement advances a real enemy stride',walker.x<200&&walker.stride>=12&&
   rt.scene.sprites.get(walker)?.frame.name===String(REGIONAL_GHOSTS.stalker.frame+9));
 rt.raid.enter();rt.scene.update(0,50);rt.scene.drawTerrain();
-check('Raid renders the Three.js arena with active attack guidance',rt.G.raid&&!frame.contentDocument.getElementById('game').hidden&&!frame.contentDocument.getElementById('raidGuide').hidden);
+check('Raid renders the Three.js arena with active attack guidance',rt.G.raid&&!frame.contentDocument.getElementById('game').hidden&&!frame.contentDocument.getElementById('raidHint').hidden);
 rt.toMenu();
 checkMonsterSkills(frame.contentWindow,check);
 checkHuntingPacks(frame.contentWindow,check);
