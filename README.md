@@ -1,5 +1,9 @@
 # ASEAN Survivor
 
-The original browser game lives in [archive/legacy-vite](archive/legacy-vite/README.md). Run its Docker Compose commands from that directory.
+Development has moved to ASEAN Survivor 2.0 in [miooor/assurvivor](https://github.com/miooor/assurvivor).
 
-ASEAN Survivor 2.0 is the separate Sandbox Studio project named `ASS`. Open `ASS.genesys-project` in its checkout to work on the current game.
+The original browser game (Vite) is retired. Its final state, including the last uncommitted work, is kept at the `legacy-vite-final` tag:
+
+```sh
+git checkout legacy-vite-final
+```
